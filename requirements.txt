@@ -1,5 +1,2 @@
 Flask
 Flask-SQLAlchemy
-Jinja2
-redis
-celery
