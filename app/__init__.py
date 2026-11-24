@@ -1,19 +1,41 @@
-from flask import Flask
+import os
+
+from flask import Flask, render_template
+from flask_jwt_extended import JWTManager
 from flask_sqlalchemy import SQLAlchemy
 
 from config import Config
 
 db = SQLAlchemy()
+jwt = JWTManager()
+
+BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 
 
 def create_app(config_class=Config):
-    app = Flask(__name__)
+    app = Flask(
+        __name__,
+        template_folder=os.path.join(BASE_DIR, "frontend", "templates"),
+        static_folder=os.path.join(BASE_DIR, "frontend", "static"),
+    )
     app.config.from_object(config_class)
 
     db.init_app(app)
+    jwt.init_app(app)
 
     # Import models so create_all() knows about every table
     from app import models  # noqa: F401
+
+    from app.auth import auth_bp, admin_bp, staff_bp, user_bp
+
+    app.register_blueprint(auth_bp)
+    app.register_blueprint(admin_bp)
+    app.register_blueprint(staff_bp)
+    app.register_blueprint(user_bp)
+
+    @app.route("/")
+    def index():
+        return render_template("index.html")
 
     with app.app_context():
         db.create_all()
