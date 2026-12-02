@@ -6,6 +6,8 @@ from app.decorators import role_required
 from app.models import User
 
 auth_bp = Blueprint("auth", __name__, url_prefix="/api/auth")
+staff_bp = Blueprint("staff", __name__, url_prefix="/api/staff")
+user_bp = Blueprint("user", __name__, url_prefix="/api/user")
 
 
 @auth_bp.post("/register")
@@ -78,18 +80,6 @@ def me():
         "email": user.email,
         "role": user.role,
     }), 200
-
-
-# Tiny role-gated stubs so RBAC can be tested before real dashboards
-admin_bp = Blueprint("admin", __name__, url_prefix="/api/admin")
-staff_bp = Blueprint("staff", __name__, url_prefix="/api/staff")
-user_bp = Blueprint("user", __name__, url_prefix="/api/user")
-
-
-@admin_bp.get("/ping")
-@role_required("admin")
-def admin_ping():
-    return jsonify({"ok": True, "role": "admin"}), 200
 
 
 @staff_bp.get("/ping")

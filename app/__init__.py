@@ -26,7 +26,8 @@ def create_app(config_class=Config):
     # Import models so create_all() knows about every table
     from app import models  # noqa: F401
 
-    from app.auth import auth_bp, admin_bp, staff_bp, user_bp
+    from app.admin import admin_bp
+    from app.auth import auth_bp, staff_bp, user_bp
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(admin_bp)
