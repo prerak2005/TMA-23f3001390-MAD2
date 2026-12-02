@@ -5,7 +5,7 @@ from sqlalchemy import func, or_
 
 from app import db
 from app.decorators import role_required
-from app.models import Booking, Trek, User
+from app.models import Booking, StaffProfile, Trek, User
 
 admin_bp = Blueprint("admin", __name__, url_prefix="/api/admin")
 
@@ -205,3 +205,130 @@ def delete_trek(trek_id):
     db.session.delete(trek)
     db.session.commit()
     return jsonify({"ok": True}), 200
+
+
+def staff_to_dict(user):
+    profile = user.staff_profile
+    return {
+        "id": user.id,
+        "name": user.name,
+        "email": user.email,
+        "phone": user.phone,
+        "is_active": user.is_active,
+        "is_blacklisted": user.is_blacklisted,
+        "contact_details": profile.contact_details if profile else None,
+        "profile_status": profile.status if profile else None,
+        "created_at": user.created_at.isoformat() if user.created_at else None,
+    }
+
+
+@admin_bp.get("/staff")
+@role_required("admin")
+def list_staff():
+    q = (request.args.get("q") or "").strip()
+    query = User.query.filter_by(role="staff")
+    if q:
+        filters = [User.name.ilike(f"%{q}%"), User.email.ilike(f"%{q}%")]
+        if q.isdigit():
+            filters.append(User.id == int(q))
+        query = query.filter(or_(*filters))
+    staff_users = query.order_by(User.id.desc()).all()
+    return jsonify([staff_to_dict(u) for u in staff_users]), 200
+
+
+@admin_bp.post("/staff")
+@role_required("admin")
+def create_staff():
+    data = request.get_json(silent=True) or {}
+    name = (data.get("name") or "").strip()
+    email = (data.get("email") or "").strip().lower()
+    password = data.get("password") or ""
+    phone = (data.get("phone") or "").strip() or None
+    contact_details = (data.get("contact_details") or "").strip() or None
+
+    if not name or not email or not password:
+        return jsonify({"error": "name, email, and password are required"}), 400
+    if User.query.filter_by(email=email).first():
+        return jsonify({"error": "email already registered"}), 409
+
+    user = User(name=name, email=email, role="staff", phone=phone)
+    user.set_password(password)
+    db.session.add(user)
+    db.session.flush()
+
+    profile = StaffProfile(user_id=user.id, contact_details=contact_details, status="active")
+    db.session.add(profile)
+    db.session.commit()
+    return jsonify(staff_to_dict(user)), 201
+
+
+@admin_bp.patch("/staff/<int:user_id>")
+@role_required("admin")
+def update_staff(user_id):
+    user = User.query.filter_by(id=user_id, role="staff").first()
+    if not user:
+        return jsonify({"error": "staff not found"}), 404
+
+    data = request.get_json(silent=True) or {}
+    if "name" in data:
+        name = (data.get("name") or "").strip()
+        if not name:
+            return jsonify({"error": "name cannot be empty"}), 400
+        user.name = name
+    if "phone" in data:
+        user.phone = (data.get("phone") or "").strip() or None
+    if "is_active" in data:
+        user.is_active = bool(data.get("is_active"))
+    if "is_blacklisted" in data:
+        user.is_blacklisted = bool(data.get("is_blacklisted"))
+
+    profile = user.staff_profile
+    if profile is None:
+        profile = StaffProfile(user_id=user.id, status="active")
+        db.session.add(profile)
+
+    if "contact_details" in data:
+        profile.contact_details = (data.get("contact_details") or "").strip() or None
+    if "profile_status" in data:
+        status = data.get("profile_status")
+        if status not in ("active", "inactive"):
+            return jsonify({"error": "profile_status must be active or inactive"}), 400
+        profile.status = status
+    elif "is_active" in data:
+        profile.status = "active" if user.is_active else "inactive"
+
+    db.session.commit()
+    return jsonify(staff_to_dict(user)), 200
+
+
+@admin_bp.patch("/treks/<int:trek_id>/assign")
+@role_required("admin")
+def assign_staff_to_trek(trek_id):
+    trek = Trek.query.get(trek_id)
+    if not trek:
+        return jsonify({"error": "trek not found"}), 404
+
+    data = request.get_json(silent=True) or {}
+    if "assigned_staff_id" not in data:
+        return jsonify({"error": "assigned_staff_id is required (use null to clear)"}), 400
+
+    staff_id = data.get("assigned_staff_id")
+    if staff_id is None:
+        trek.assigned_staff_id = None
+        db.session.commit()
+        return jsonify(trek_to_dict(trek)), 200
+
+    try:
+        staff_id = int(staff_id)
+    except (TypeError, ValueError):
+        return jsonify({"error": "assigned_staff_id must be an integer or null"}), 400
+
+    staff = User.query.get(staff_id)
+    if not staff or staff.role != "staff":
+        return jsonify({"error": "assigned user must be staff"}), 400
+    if not staff.is_active or staff.is_blacklisted:
+        return jsonify({"error": "staff is inactive or blacklisted"}), 400
+
+    trek.assigned_staff_id = staff.id
+    db.session.commit()
+    return jsonify(trek_to_dict(trek)), 200
