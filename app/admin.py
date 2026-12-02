@@ -1,10 +1,105 @@
-from flask import Blueprint, jsonify
-from sqlalchemy import func
+from datetime import datetime
 
+from flask import Blueprint, jsonify, request
+from sqlalchemy import func, or_
+
+from app import db
 from app.decorators import role_required
 from app.models import Booking, Trek, User
 
 admin_bp = Blueprint("admin", __name__, url_prefix="/api/admin")
+
+ALLOWED_DIFFICULTY = {"Easy", "Moderate", "Hard"}
+ALLOWED_STATUS = {"Pending", "Approved", "Open", "Closed", "Completed"}
+
+
+def trek_to_dict(trek):
+    return {
+        "id": trek.id,
+        "name": trek.name,
+        "location": trek.location,
+        "difficulty": trek.difficulty,
+        "duration_days": trek.duration_days,
+        "available_slots": trek.available_slots,
+        "description": trek.description,
+        "assigned_staff_id": trek.assigned_staff_id,
+        "assigned_staff_name": trek.assigned_staff.name if trek.assigned_staff else None,
+        "status": trek.status,
+        "start_date": trek.start_date.isoformat() if trek.start_date else None,
+        "end_date": trek.end_date.isoformat() if trek.end_date else None,
+        "created_at": trek.created_at.isoformat() if trek.created_at else None,
+    }
+
+
+def parse_date(value):
+    if value is None or value == "":
+        return None
+    if isinstance(value, str):
+        return datetime.strptime(value[:10], "%Y-%m-%d").date()
+    return value
+
+
+def apply_trek_fields(trek, data, required=False):
+    name = (data.get("name") or "").strip() if "name" in data or required else None
+    location = (data.get("location") or "").strip() if "location" in data or required else None
+    difficulty = data.get("difficulty") if "difficulty" in data or required else None
+    duration_days = data.get("duration_days") if "duration_days" in data or required else None
+    available_slots = data.get("available_slots") if "available_slots" in data or required else None
+    status = data.get("status") if "status" in data or required else None
+
+    if required:
+        if not name or not location or not difficulty or duration_days is None:
+            return "name, location, difficulty, and duration_days are required"
+        if available_slots is None:
+            available_slots = 0
+        if not status:
+            status = "Pending"
+
+    if name is not None:
+        if not name:
+            return "name cannot be empty"
+        trek.name = name
+    if location is not None:
+        if not location:
+            return "location cannot be empty"
+        trek.location = location
+    if difficulty is not None:
+        if difficulty not in ALLOWED_DIFFICULTY:
+            return "difficulty must be Easy, Moderate, or Hard"
+        trek.difficulty = difficulty
+    if duration_days is not None:
+        try:
+            duration_days = int(duration_days)
+        except (TypeError, ValueError):
+            return "duration_days must be an integer"
+        if duration_days < 1:
+            return "duration_days must be at least 1"
+        trek.duration_days = duration_days
+    if available_slots is not None:
+        try:
+            available_slots = int(available_slots)
+        except (TypeError, ValueError):
+            return "available_slots must be an integer"
+        if available_slots < 0:
+            return "available_slots cannot be negative"
+        trek.available_slots = available_slots
+    if status is not None:
+        if status not in ALLOWED_STATUS:
+            return "invalid trek status"
+        trek.status = status
+    if "description" in data:
+        trek.description = data.get("description")
+    if "start_date" in data:
+        try:
+            trek.start_date = parse_date(data.get("start_date"))
+        except ValueError:
+            return "start_date must be YYYY-MM-DD"
+    if "end_date" in data:
+        try:
+            trek.end_date = parse_date(data.get("end_date"))
+        except ValueError:
+            return "end_date must be YYYY-MM-DD"
+    return None
 
 
 @admin_bp.get("/ping")
@@ -35,3 +130,78 @@ def admin_stats():
         "total_bookings": total_bookings,
         "treks_by_status": treks_by_status,
     }), 200
+
+
+@admin_bp.get("/treks")
+@role_required("admin")
+def list_treks():
+    q = (request.args.get("q") or "").strip()
+    query = Trek.query
+    if q:
+        filters = [Trek.name.ilike(f"%{q}%"), Trek.location.ilike(f"%{q}%")]
+        if q.isdigit():
+            filters.append(Trek.id == int(q))
+        query = query.filter(or_(*filters))
+    treks = query.order_by(Trek.id.desc()).all()
+    return jsonify([trek_to_dict(t) for t in treks]), 200
+
+
+@admin_bp.post("/treks")
+@role_required("admin")
+def create_trek():
+    data = request.get_json(silent=True) or {}
+    trek = Trek(
+        name="",
+        location="",
+        difficulty="Easy",
+        duration_days=1,
+        available_slots=0,
+        status="Pending",
+    )
+    error = apply_trek_fields(trek, data, required=True)
+    if error:
+        return jsonify({"error": error}), 400
+    db.session.add(trek)
+    db.session.commit()
+    return jsonify(trek_to_dict(trek)), 201
+
+
+@admin_bp.get("/treks/<int:trek_id>")
+@role_required("admin")
+def get_trek(trek_id):
+    trek = Trek.query.get(trek_id)
+    if not trek:
+        return jsonify({"error": "trek not found"}), 404
+    return jsonify(trek_to_dict(trek)), 200
+
+
+@admin_bp.put("/treks/<int:trek_id>")
+@role_required("admin")
+def update_trek(trek_id):
+    trek = Trek.query.get(trek_id)
+    if not trek:
+        return jsonify({"error": "trek not found"}), 404
+    data = request.get_json(silent=True) or {}
+    error = apply_trek_fields(trek, data, required=False)
+    if error:
+        return jsonify({"error": error}), 400
+    db.session.commit()
+    return jsonify(trek_to_dict(trek)), 200
+
+
+@admin_bp.delete("/treks/<int:trek_id>")
+@role_required("admin")
+def delete_trek(trek_id):
+    trek = Trek.query.get(trek_id)
+    if not trek:
+        return jsonify({"error": "trek not found"}), 404
+
+    booked = Booking.query.filter_by(trek_id=trek.id, status="Booked").count()
+    if booked:
+        return jsonify({
+            "error": "cannot delete trek with Booked bookings; close or cancel first"
+        }), 400
+
+    db.session.delete(trek)
+    db.session.commit()
+    return jsonify({"ok": True}), 200
