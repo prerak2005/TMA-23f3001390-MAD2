@@ -9,7 +9,8 @@ Flask + SQLite backend for managing treks, staff, and trekker bookings.
 | 0 — GitHub setup | Done |
 | 1 — Database models & schema | Done |
 | 2 — Auth + RBAC (JWT + Vue CDN) | Done |
-| 3+ | Not started |
+| 3 — Admin dashboard and management | Done |
+| 4+ | Not started |
 
 ## Setup
 
@@ -31,12 +32,66 @@ SQLite file is created at `instance/tma.db`. Tables and the Admin user are creat
 | Email | `admin@tma.local` |
 | Password | `Admin@123` |
 
+## Milestone 3 — Admin Dashboard and Management
+
+Admin JWT APIs + Vue Bootstrap tabs on `#admin`:
+
+- Overview stats (treks, users, staff, bookings)
+- Trek create / update / delete / search / assign staff
+- Staff create + deactivate / blacklist
+- Trekker list + deactivate / blacklist
+- Bookings history (read-only)
+
+### Admin API examples (PowerShell)
+
+```powershell
+$login = Invoke-RestMethod -Method POST -Uri http://127.0.0.1:5000/api/auth/login `
+  -ContentType "application/json" `
+  -Body '{"email":"admin@tma.local","password":"Admin@123"}'
+$h = @{ Authorization = "Bearer $($login.access_token)" }
+
+# Stats
+Invoke-RestMethod -Uri http://127.0.0.1:5000/api/admin/stats -Headers $h
+
+# Create trek
+Invoke-RestMethod -Method POST -Uri http://127.0.0.1:5000/api/admin/treks -Headers $h `
+  -ContentType "application/json" `
+  -Body '{"name":"Valley Trek","location":"Manali","difficulty":"Easy","duration_days":3,"available_slots":10,"status":"Open"}'
+
+# Create staff (User + StaffProfile)
+Invoke-RestMethod -Method POST -Uri http://127.0.0.1:5000/api/admin/staff -Headers $h `
+  -ContentType "application/json" `
+  -Body '{"name":"Guide One","email":"guide1@test.com","password":"Staff@123","contact_details":"9876543210"}'
+
+# Assign staff to trek (replace IDs)
+Invoke-RestMethod -Method PATCH -Uri http://127.0.0.1:5000/api/admin/treks/1/assign -Headers $h `
+  -ContentType "application/json" `
+  -Body '{"assigned_staff_id":2}'
+```
+
+### UI checks
+
+1. Login as admin → Admin dashboard with Overview / Treks / Staff / Users / Bookings tabs.
+2. Create a trek and a staff member; assign staff from the trek form.
+3. Search treks/staff/users; blacklist a trekker → that login returns 403.
+4. Trek with `Booked` bookings cannot be deleted (API returns 400).
+
+### Manual checklist
+
+- [ ] Stats show live totals
+- [ ] Trek CRUD + search works
+- [ ] Staff create + login as that staff works
+- [ ] Assign staff to trek
+- [ ] Users search + blacklist/deactivate
+- [ ] Bookings table lists user and trek names
+- [ ] Non-admin token gets 403 on `/api/admin/*`
+
 ## Milestone 2 — Auth and RBAC
 
 - **JWT** via Flask-JWT-Extended after login
 - **Trekker** can register + login
-- **Admin / staff** login only (admin is seeded; create staff in DB until Admin milestone)
-- Vue CDN + Bootstrap UI: login, register, role dashboard shells
+- **Admin / staff** login only (admin is seeded; staff created by Admin in Milestone 3)
+- Vue CDN + Bootstrap UI: login, register, role dashboards
 
 ### API quick tests (PowerShell)
 
@@ -55,43 +110,6 @@ $token = $login.access_token
 # Who am I?
 Invoke-RestMethod -Uri http://127.0.0.1:5000/api/auth/me `
   -Headers @{ Authorization = "Bearer $token" }
-
-# Role ping (admin OK, trekker should get 403)
-Invoke-RestMethod -Uri http://127.0.0.1:5000/api/admin/ping `
-  -Headers @{ Authorization = "Bearer $token" }
-```
-
-### UI checks
-
-1. Register a trekker → lands on **My dashboard**; token in Local Storage (`tma_token`).
-2. Login as admin → **Admin dashboard** shows name/email from `/api/auth/me`.
-3. Paste `#admin` while logged in as trekker → redirected to `#user`.
-4. Logout → token cleared; dashboards bounce to login.
-
-### Create a demo staff user (until Admin milestone)
-
-```powershell
-python -c "from app import create_app, db; from app.models import User; app=create_app(); app.app_context().push(); u=User(name='Staff One', email='staff1@test.com', role='staff'); u.set_password('Staff@123'); db.session.add(u); db.session.commit(); print('ok')"
-```
-
-Then login with `staff1@test.com` / `Staff@123`.
-
-### Manual checklist
-
-- [ ] App starts; admin exists (`admin@tma.local` / `Admin@123`)
-- [ ] Trekker register works (API + UI)
-- [ ] Duplicate email rejected
-- [ ] Admin login works; no admin register
-- [ ] Trekker → trekker dashboard; Admin → admin dashboard
-- [ ] Staff login works for an existing staff user
-- [ ] `/api/auth/me` without token → 401
-- [ ] Wrong-role ping (trekker → `/api/admin/ping`) → 403
-- [ ] Logout clears token
-
-Suggested commit message:
-
-```
-Milestone-2 TMA-V2 Auth and RBAC
 ```
 
 ## Models (Milestone 1)
