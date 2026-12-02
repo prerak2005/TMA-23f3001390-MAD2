@@ -10,6 +10,22 @@ function roleHome(role) {
   return "user";
 }
 
+function emptyTrekForm() {
+  return {
+    id: null,
+    name: "",
+    location: "",
+    difficulty: "Easy",
+    duration_days: 1,
+    available_slots: 0,
+    status: "Pending",
+    description: "",
+    start_date: "",
+    end_date: "",
+    assigned_staff_id: "",
+  };
+}
+
 createApp({
   setup() {
     const page = ref("login");
@@ -24,6 +40,26 @@ createApp({
 
     const loginForm = ref({ email: "", password: "" });
     const registerForm = ref({ name: "", email: "", password: "" });
+
+    const adminTab = ref("overview");
+    const adminError = ref("");
+    const adminInfo = ref("");
+    const stats = ref(null);
+    const treks = ref([]);
+    const staffList = ref([]);
+    const users = ref([]);
+    const bookings = ref([]);
+    const trekSearch = ref("");
+    const staffSearch = ref("");
+    const userSearch = ref("");
+    const trekForm = ref(emptyTrekForm());
+    const staffForm = ref({
+      name: "",
+      email: "",
+      password: "",
+      phone: "",
+      contact_details: "",
+    });
 
     const isLoggedIn = computed(() => Boolean(token.value));
 
@@ -117,7 +153,6 @@ createApp({
         error.value = (body && body.error) || "Register failed";
         return;
       }
-      // Auto-login after register so trekker lands on dashboard
       const login = await api("/api/auth/login", {
         method: "POST",
         body: JSON.stringify({
@@ -150,6 +185,152 @@ createApp({
       localStorage.setItem(NAME_KEY, body.name);
     }
 
+    async function loadAdminData() {
+      adminError.value = "";
+      const [s, t, st, u, b] = await Promise.all([
+        api("/api/admin/stats"),
+        api("/api/admin/treks" + (trekSearch.value ? "?q=" + encodeURIComponent(trekSearch.value) : "")),
+        api("/api/admin/staff" + (staffSearch.value ? "?q=" + encodeURIComponent(staffSearch.value) : "")),
+        api("/api/admin/users" + (userSearch.value ? "?q=" + encodeURIComponent(userSearch.value) : "")),
+        api("/api/admin/bookings"),
+      ]);
+      if (!s.res.ok || !t.res.ok || !st.res.ok || !u.res.ok || !b.res.ok) {
+        adminError.value = "Failed to load admin data";
+        return;
+      }
+      stats.value = s.body;
+      treks.value = t.body;
+      staffList.value = st.body;
+      users.value = u.body;
+      bookings.value = b.body;
+    }
+
+    function editTrek(trek) {
+      trekForm.value = {
+        id: trek.id,
+        name: trek.name,
+        location: trek.location,
+        difficulty: trek.difficulty,
+        duration_days: trek.duration_days,
+        available_slots: trek.available_slots,
+        status: trek.status,
+        description: trek.description || "",
+        start_date: trek.start_date || "",
+        end_date: trek.end_date || "",
+        assigned_staff_id: trek.assigned_staff_id || "",
+      };
+      adminTab.value = "treks";
+    }
+
+    function resetTrekForm() {
+      trekForm.value = emptyTrekForm();
+    }
+
+    async function saveTrek() {
+      adminError.value = "";
+      adminInfo.value = "";
+      const payload = Object.assign({}, trekForm.value);
+      const id = payload.id;
+      delete payload.id;
+      delete payload.assigned_staff_id;
+      if (!payload.start_date) payload.start_date = null;
+      if (!payload.end_date) payload.end_date = null;
+
+      let result;
+      if (id) {
+        result = await api("/api/admin/treks/" + id, {
+          method: "PUT",
+          body: JSON.stringify(payload),
+        });
+      } else {
+        result = await api("/api/admin/treks", {
+          method: "POST",
+          body: JSON.stringify(payload),
+        });
+      }
+      if (!result.res.ok) {
+        adminError.value = (result.body && result.body.error) || "Save trek failed";
+        return;
+      }
+
+      const staffId = trekForm.value.assigned_staff_id;
+      const assignBody = {
+        assigned_staff_id: staffId === "" || staffId === null ? null : Number(staffId),
+      };
+      const assign = await api("/api/admin/treks/" + result.body.id + "/assign", {
+        method: "PATCH",
+        body: JSON.stringify(assignBody),
+      });
+      if (!assign.res.ok) {
+        adminError.value = (assign.body && assign.body.error) || "Assign staff failed";
+        await loadAdminData();
+        return;
+      }
+
+      adminInfo.value = id ? "Trek updated" : "Trek created";
+      resetTrekForm();
+      await loadAdminData();
+    }
+
+    async function deleteTrek(trekId) {
+      adminError.value = "";
+      adminInfo.value = "";
+      if (!confirm("Delete this trek?")) return;
+      const { res, body } = await api("/api/admin/treks/" + trekId, { method: "DELETE" });
+      if (!res.ok) {
+        adminError.value = (body && body.error) || "Delete failed";
+        return;
+      }
+      adminInfo.value = "Trek deleted";
+      await loadAdminData();
+    }
+
+    async function createStaff() {
+      adminError.value = "";
+      adminInfo.value = "";
+      const { res, body } = await api("/api/admin/staff", {
+        method: "POST",
+        body: JSON.stringify(staffForm.value),
+      });
+      if (!res.ok) {
+        adminError.value = (body && body.error) || "Create staff failed";
+        return;
+      }
+      adminInfo.value = "Staff created";
+      staffForm.value = { name: "", email: "", password: "", phone: "", contact_details: "" };
+      await loadAdminData();
+    }
+
+    async function patchStaff(userId, patch) {
+      adminError.value = "";
+      adminInfo.value = "";
+      const { res, body } = await api("/api/admin/staff/" + userId, {
+        method: "PATCH",
+        body: JSON.stringify(patch),
+      });
+      if (!res.ok) {
+        adminError.value = (body && body.error) || "Update staff failed";
+        return;
+      }
+      adminInfo.value = "Staff updated";
+      await loadAdminData();
+    }
+
+    async function patchUser(userId, patch) {
+      adminError.value = "";
+      adminInfo.value = "";
+      const { res, body } = await api("/api/admin/users/" + userId, {
+        method: "PATCH",
+        body: JSON.stringify(patch),
+      });
+      if (!res.ok) {
+        adminError.value = (body && body.error) || "Update user failed";
+        return;
+      }
+      adminInfo.value = "User updated";
+      await loadAdminData();
+    }
+
     function applyHash() {
       const hash = (window.location.hash || "#login").replace("#", "");
       if (hash === "register") {
@@ -172,6 +353,7 @@ createApp({
         if (!guardPage(hash)) return;
         page.value = hash;
         loadMe();
+        if (hash === "admin") loadAdminData();
         return;
       }
       go(token.value ? roleHome(role.value) : "login");
@@ -185,6 +367,9 @@ createApp({
     watch(page, (p) => {
       if (p === "admin" || p === "staff" || p === "user") {
         loadMe();
+      }
+      if (p === "admin") {
+        loadAdminData();
       }
     });
 
@@ -204,6 +389,27 @@ createApp({
       logout,
       doLogin,
       doRegister,
+      adminTab,
+      adminError,
+      adminInfo,
+      stats,
+      treks,
+      staffList,
+      users,
+      bookings,
+      trekSearch,
+      staffSearch,
+      userSearch,
+      trekForm,
+      staffForm,
+      loadAdminData,
+      editTrek,
+      resetTrekForm,
+      saveTrek,
+      deleteTrek,
+      createStaff,
+      patchStaff,
+      patchUser,
     };
   },
   template: `
@@ -285,12 +491,276 @@ createApp({
     </div>
 
     <div v-else-if="page === 'admin'" class="container py-4">
-      <div class="card shadow-sm">
-        <div class="card-body">
-          <h1 class="h3">Admin dashboard</h1>
-          <p class="text-muted">Manage staff, treks, and users (coming in later milestones).</p>
-          <p v-if="me">Signed in as <strong>{{ me.name }}</strong> &lt;{{ me.email }}&gt;</p>
-          <p v-else class="text-muted">Loading profile...</p>
+      <h1 class="h3 mb-3">Admin dashboard</h1>
+      <p v-if="me" class="text-muted">Signed in as <strong>{{ me.name }}</strong> &lt;{{ me.email }}&gt;</p>
+      <div v-if="adminError" class="alert alert-danger py-2">{{ adminError }}</div>
+      <div v-if="adminInfo" class="alert alert-success py-2">{{ adminInfo }}</div>
+
+      <ul class="nav nav-tabs mb-3">
+        <li class="nav-item">
+          <button class="nav-link" :class="{ active: adminTab === 'overview' }" @click="adminTab = 'overview'">Overview</button>
+        </li>
+        <li class="nav-item">
+          <button class="nav-link" :class="{ active: adminTab === 'treks' }" @click="adminTab = 'treks'">Treks</button>
+        </li>
+        <li class="nav-item">
+          <button class="nav-link" :class="{ active: adminTab === 'staff' }" @click="adminTab = 'staff'">Staff</button>
+        </li>
+        <li class="nav-item">
+          <button class="nav-link" :class="{ active: adminTab === 'users' }" @click="adminTab = 'users'">Users</button>
+        </li>
+        <li class="nav-item">
+          <button class="nav-link" :class="{ active: adminTab === 'bookings' }" @click="adminTab = 'bookings'">Bookings</button>
+        </li>
+      </ul>
+
+      <div v-if="adminTab === 'overview'">
+        <div class="row g-3" v-if="stats">
+          <div class="col-md-3">
+            <div class="card text-center"><div class="card-body"><div class="display-6">{{ stats.total_treks }}</div><div>Treks</div></div></div>
+          </div>
+          <div class="col-md-3">
+            <div class="card text-center"><div class="card-body"><div class="display-6">{{ stats.total_users }}</div><div>Users</div></div></div>
+          </div>
+          <div class="col-md-3">
+            <div class="card text-center"><div class="card-body"><div class="display-6">{{ stats.total_staff }}</div><div>Staff</div></div></div>
+          </div>
+          <div class="col-md-3">
+            <div class="card text-center"><div class="card-body"><div class="display-6">{{ stats.total_bookings }}</div><div>Bookings</div></div></div>
+          </div>
+        </div>
+        <div class="card mt-3" v-if="stats">
+          <div class="card-body">
+            <h2 class="h6">Treks by status</h2>
+            <ul class="mb-0" v-if="Object.keys(stats.treks_by_status || {}).length">
+              <li v-for="(count, status) in stats.treks_by_status" :key="status">{{ status }}: {{ count }}</li>
+            </ul>
+            <p class="text-muted mb-0" v-else>No treks yet.</p>
+          </div>
+        </div>
+        <button class="btn btn-outline-success btn-sm mt-3" @click="loadAdminData">Refresh</button>
+      </div>
+
+      <div v-else-if="adminTab === 'treks'">
+        <div class="row g-3">
+          <div class="col-lg-5">
+            <div class="card">
+              <div class="card-body">
+                <h2 class="h5">{{ trekForm.id ? 'Edit trek' : 'Create trek' }}</h2>
+                <form @submit.prevent="saveTrek">
+                  <div class="mb-2">
+                    <label class="form-label">Name</label>
+                    <input v-model="trekForm.name" class="form-control" required>
+                  </div>
+                  <div class="mb-2">
+                    <label class="form-label">Location</label>
+                    <input v-model="trekForm.location" class="form-control" required>
+                  </div>
+                  <div class="mb-2">
+                    <label class="form-label">Difficulty</label>
+                    <select v-model="trekForm.difficulty" class="form-select" required>
+                      <option>Easy</option>
+                      <option>Moderate</option>
+                      <option>Hard</option>
+                    </select>
+                  </div>
+                  <div class="mb-2">
+                    <label class="form-label">Duration (days)</label>
+                    <input v-model.number="trekForm.duration_days" type="number" min="1" class="form-control" required>
+                  </div>
+                  <div class="mb-2">
+                    <label class="form-label">Available slots</label>
+                    <input v-model.number="trekForm.available_slots" type="number" min="0" class="form-control" required>
+                  </div>
+                  <div class="mb-2">
+                    <label class="form-label">Status</label>
+                    <select v-model="trekForm.status" class="form-select" required>
+                      <option>Pending</option>
+                      <option>Approved</option>
+                      <option>Open</option>
+                      <option>Closed</option>
+                      <option>Completed</option>
+                    </select>
+                  </div>
+                  <div class="mb-2">
+                    <label class="form-label">Assign staff</label>
+                    <select v-model="trekForm.assigned_staff_id" class="form-select">
+                      <option value="">None</option>
+                      <option v-for="s in staffList" :key="s.id" :value="s.id">{{ s.name }} ({{ s.email }})</option>
+                    </select>
+                  </div>
+                  <div class="mb-2">
+                    <label class="form-label">Description</label>
+                    <textarea v-model="trekForm.description" class="form-control" rows="2"></textarea>
+                  </div>
+                  <div class="row">
+                    <div class="col mb-2">
+                      <label class="form-label">Start date</label>
+                      <input v-model="trekForm.start_date" type="date" class="form-control">
+                    </div>
+                    <div class="col mb-2">
+                      <label class="form-label">End date</label>
+                      <input v-model="trekForm.end_date" type="date" class="form-control">
+                    </div>
+                  </div>
+                  <button class="btn btn-success me-2" type="submit">Save</button>
+                  <button class="btn btn-outline-secondary" type="button" @click="resetTrekForm">Clear</button>
+                </form>
+              </div>
+            </div>
+          </div>
+          <div class="col-lg-7">
+            <div class="input-group mb-2">
+              <input v-model="trekSearch" class="form-control" placeholder="Search treks by name, location, or id">
+              <button class="btn btn-outline-success" @click="loadAdminData">Search</button>
+            </div>
+            <div class="table-responsive">
+              <table class="table table-sm table-striped align-middle">
+                <thead>
+                  <tr>
+                    <th>ID</th><th>Name</th><th>Status</th><th>Staff</th><th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="t in treks" :key="t.id">
+                    <td>{{ t.id }}</td>
+                    <td>{{ t.name }}<div class="small text-muted">{{ t.location }} · {{ t.difficulty }}</div></td>
+                    <td>{{ t.status }}</td>
+                    <td>{{ t.assigned_staff_name || '-' }}</td>
+                    <td class="text-nowrap">
+                      <button class="btn btn-sm btn-outline-primary" @click="editTrek(t)">Edit</button>
+                      <button class="btn btn-sm btn-outline-danger" @click="deleteTrek(t.id)">Delete</button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div v-else-if="adminTab === 'staff'">
+        <div class="row g-3">
+          <div class="col-lg-4">
+            <div class="card">
+              <div class="card-body">
+                <h2 class="h5">Add staff</h2>
+                <form @submit.prevent="createStaff">
+                  <div class="mb-2">
+                    <label class="form-label">Name</label>
+                    <input v-model="staffForm.name" class="form-control" required>
+                  </div>
+                  <div class="mb-2">
+                    <label class="form-label">Email</label>
+                    <input v-model="staffForm.email" type="email" class="form-control" required>
+                  </div>
+                  <div class="mb-2">
+                    <label class="form-label">Password</label>
+                    <input v-model="staffForm.password" type="password" class="form-control" required>
+                  </div>
+                  <div class="mb-2">
+                    <label class="form-label">Phone</label>
+                    <input v-model="staffForm.phone" class="form-control">
+                  </div>
+                  <div class="mb-2">
+                    <label class="form-label">Contact details</label>
+                    <input v-model="staffForm.contact_details" class="form-control">
+                  </div>
+                  <button class="btn btn-success" type="submit">Create staff</button>
+                </form>
+              </div>
+            </div>
+          </div>
+          <div class="col-lg-8">
+            <div class="input-group mb-2">
+              <input v-model="staffSearch" class="form-control" placeholder="Search staff by name, email, or id">
+              <button class="btn btn-outline-success" @click="loadAdminData">Search</button>
+            </div>
+            <div class="table-responsive">
+              <table class="table table-sm table-striped align-middle">
+                <thead>
+                  <tr><th>ID</th><th>Name</th><th>Status</th><th></th></tr>
+                </thead>
+                <tbody>
+                  <tr v-for="s in staffList" :key="s.id">
+                    <td>{{ s.id }}</td>
+                    <td>{{ s.name }}<div class="small text-muted">{{ s.email }}</div></td>
+                    <td>
+                      <span v-if="s.is_blacklisted" class="badge text-bg-danger">Blacklisted</span>
+                      <span v-else-if="!s.is_active" class="badge text-bg-secondary">Inactive</span>
+                      <span v-else class="badge text-bg-success">Active</span>
+                    </td>
+                    <td class="text-nowrap">
+                      <button class="btn btn-sm btn-outline-secondary" @click="patchStaff(s.id, { is_active: !s.is_active })">
+                        {{ s.is_active ? 'Deactivate' : 'Activate' }}
+                      </button>
+                      <button class="btn btn-sm btn-outline-danger" @click="patchStaff(s.id, { is_blacklisted: !s.is_blacklisted })">
+                        {{ s.is_blacklisted ? 'Unblacklist' : 'Blacklist' }}
+                      </button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div v-else-if="adminTab === 'users'">
+        <div class="input-group mb-2">
+          <input v-model="userSearch" class="form-control" placeholder="Search users by name, email, or id">
+          <button class="btn btn-outline-success" @click="loadAdminData">Search</button>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-sm table-striped align-middle">
+            <thead>
+              <tr><th>ID</th><th>Name</th><th>Status</th><th></th></tr>
+            </thead>
+            <tbody>
+              <tr v-for="u in users" :key="u.id">
+                <td>{{ u.id }}</td>
+                <td>{{ u.name }}<div class="small text-muted">{{ u.email }}</div></td>
+                <td>
+                  <span v-if="u.is_blacklisted" class="badge text-bg-danger">Blacklisted</span>
+                  <span v-else-if="!u.is_active" class="badge text-bg-secondary">Inactive</span>
+                  <span v-else class="badge text-bg-success">Active</span>
+                </td>
+                <td class="text-nowrap">
+                  <button class="btn btn-sm btn-outline-secondary" @click="patchUser(u.id, { is_active: !u.is_active })">
+                    {{ u.is_active ? 'Deactivate' : 'Activate' }}
+                  </button>
+                  <button class="btn btn-sm btn-outline-danger" @click="patchUser(u.id, { is_blacklisted: !u.is_blacklisted })">
+                    {{ u.is_blacklisted ? 'Unblacklist' : 'Blacklist' }}
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div v-else-if="adminTab === 'bookings'">
+        <div class="table-responsive">
+          <table class="table table-sm table-striped align-middle">
+            <thead>
+              <tr>
+                <th>ID</th><th>User</th><th>Trek</th><th>Status</th><th>Payment</th><th>Date</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="b in bookings" :key="b.id">
+                <td>{{ b.id }}</td>
+                <td>{{ b.user_name }}<div class="small text-muted">{{ b.user_email }}</div></td>
+                <td>{{ b.trek_name }}</td>
+                <td>{{ b.status }}</td>
+                <td>{{ b.payment_status }}</td>
+                <td>{{ b.booking_date }}</td>
+              </tr>
+              <tr v-if="!bookings.length">
+                <td colspan="6" class="text-muted">No bookings yet.</td>
+              </tr>
+            </tbody>
+          </table>
         </div>
       </div>
     </div>
