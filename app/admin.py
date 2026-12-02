@@ -332,3 +332,77 @@ def assign_staff_to_trek(trek_id):
     trek.assigned_staff_id = staff.id
     db.session.commit()
     return jsonify(trek_to_dict(trek)), 200
+
+
+def user_to_dict(user):
+    return {
+        "id": user.id,
+        "name": user.name,
+        "email": user.email,
+        "phone": user.phone,
+        "role": user.role,
+        "is_active": user.is_active,
+        "is_blacklisted": user.is_blacklisted,
+        "created_at": user.created_at.isoformat() if user.created_at else None,
+    }
+
+
+def booking_to_dict(booking):
+    return {
+        "id": booking.id,
+        "user_id": booking.user_id,
+        "user_name": booking.user.name if booking.user else None,
+        "user_email": booking.user.email if booking.user else None,
+        "trek_id": booking.trek_id,
+        "trek_name": booking.trek.name if booking.trek else None,
+        "booking_date": booking.booking_date.isoformat() if booking.booking_date else None,
+        "status": booking.status,
+        "payment_status": booking.payment_status,
+    }
+
+
+@admin_bp.get("/users")
+@role_required("admin")
+def list_users():
+    q = (request.args.get("q") or "").strip()
+    query = User.query.filter_by(role="trekker")
+    if q:
+        filters = [User.name.ilike(f"%{q}%"), User.email.ilike(f"%{q}%")]
+        if q.isdigit():
+            filters.append(User.id == int(q))
+        query = query.filter(or_(*filters))
+    users = query.order_by(User.id.desc()).all()
+    return jsonify([user_to_dict(u) for u in users]), 200
+
+
+@admin_bp.patch("/users/<int:user_id>")
+@role_required("admin")
+def update_user(user_id):
+    user = User.query.get(user_id)
+    if not user:
+        return jsonify({"error": "user not found"}), 404
+    if user.role == "admin":
+        return jsonify({"error": "cannot modify admin account"}), 400
+
+    data = request.get_json(silent=True) or {}
+    if "is_active" in data:
+        user.is_active = bool(data.get("is_active"))
+    if "is_blacklisted" in data:
+        user.is_blacklisted = bool(data.get("is_blacklisted"))
+    if "name" in data:
+        name = (data.get("name") or "").strip()
+        if not name:
+            return jsonify({"error": "name cannot be empty"}), 400
+        user.name = name
+    if "phone" in data:
+        user.phone = (data.get("phone") or "").strip() or None
+
+    db.session.commit()
+    return jsonify(user_to_dict(user)), 200
+
+
+@admin_bp.get("/bookings")
+@role_required("admin")
+def list_bookings():
+    bookings = Booking.query.order_by(Booking.id.desc()).all()
+    return jsonify([booking_to_dict(b) for b in bookings]), 200
