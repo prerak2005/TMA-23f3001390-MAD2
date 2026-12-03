@@ -6,7 +6,6 @@ from app.decorators import role_required
 from app.models import User
 
 auth_bp = Blueprint("auth", __name__, url_prefix="/api/auth")
-staff_bp = Blueprint("staff", __name__, url_prefix="/api/staff")
 user_bp = Blueprint("user", __name__, url_prefix="/api/user")
 
 
@@ -80,12 +79,6 @@ def me():
         "email": user.email,
         "role": user.role,
     }), 200
-
-
-@staff_bp.get("/ping")
-@role_required("staff")
-def staff_ping():
-    return jsonify({"ok": True, "role": "staff"}), 200
 
 
 @user_bp.get("/ping")
