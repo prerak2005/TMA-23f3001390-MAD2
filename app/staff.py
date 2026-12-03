@@ -8,6 +8,7 @@ from app.models import Booking, Trek
 staff_bp = Blueprint("staff", __name__, url_prefix="/api/staff")
 
 STAFF_ALLOWED_STATUS = {"Open", "Closed", "Ongoing", "Completed"}
+BOOKING_ALLOWED_STATUS = {"Booked", "Cancelled", "Completed"}
 
 
 def current_staff_id():
@@ -99,3 +100,50 @@ def update_staff_trek(trek_id):
 
     db.session.commit()
     return jsonify(trek_summary(trek)), 200
+
+
+def participant_to_dict(booking):
+    return {
+        "booking_id": booking.id,
+        "user_id": booking.user_id,
+        "user_name": booking.user.name if booking.user else None,
+        "user_email": booking.user.email if booking.user else None,
+        "booking_date": booking.booking_date.isoformat() if booking.booking_date else None,
+        "status": booking.status,
+        "payment_status": booking.payment_status,
+    }
+
+
+@staff_bp.get("/treks/<int:trek_id>/participants")
+@role_required("staff")
+def list_participants(trek_id):
+    trek, err = get_assigned_trek_or_error(trek_id)
+    if err:
+        return err
+    bookings = (
+        Booking.query.filter_by(trek_id=trek.id)
+        .order_by(Booking.id.desc())
+        .all()
+    )
+    return jsonify([participant_to_dict(b) for b in bookings]), 200
+
+
+@staff_bp.patch("/treks/<int:trek_id>/participants/<int:booking_id>")
+@role_required("staff")
+def update_participant(trek_id, booking_id):
+    trek, err = get_assigned_trek_or_error(trek_id)
+    if err:
+        return err
+
+    booking = Booking.query.filter_by(id=booking_id, trek_id=trek.id).first()
+    if not booking:
+        return jsonify({"error": "booking not found"}), 404
+
+    data = request.get_json(silent=True) or {}
+    status = data.get("status")
+    if status not in BOOKING_ALLOWED_STATUS:
+        return jsonify({"error": "status must be Booked, Cancelled, or Completed"}), 400
+
+    booking.status = status
+    db.session.commit()
+    return jsonify(participant_to_dict(booking)), 200
