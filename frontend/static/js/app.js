@@ -68,6 +68,17 @@ createApp({
     const staffTrekEdit = ref({ available_slots: 0, status: "Open" });
     const staffParticipants = ref([]);
 
+    const userTab = ref("treks");
+    const userError = ref("");
+    const userInfo = ref("");
+    const openTreks = ref([]);
+    const myBookings = ref([]);
+    const trekFilters = ref({ difficulty: "", location: "", duration_days: "", q: "" });
+    const profileForm = ref({ name: "", phone: "", password: "" });
+    const bookedCount = computed(
+      () => myBookings.value.filter((b) => b.status === "Booked").length
+    );
+
     const isLoggedIn = computed(() => Boolean(token.value));
 
     function saveSession(data) {
@@ -414,6 +425,110 @@ createApp({
       await openStaffTrek(selectedStaffTrek.value);
     }
 
+    function trekQueryString() {
+      const params = [];
+      if (trekFilters.value.difficulty) {
+        params.push("difficulty=" + encodeURIComponent(trekFilters.value.difficulty));
+      }
+      if (trekFilters.value.location) {
+        params.push("location=" + encodeURIComponent(trekFilters.value.location));
+      }
+      if (trekFilters.value.duration_days) {
+        params.push("duration_days=" + encodeURIComponent(trekFilters.value.duration_days));
+      }
+      if (trekFilters.value.q) {
+        params.push("q=" + encodeURIComponent(trekFilters.value.q));
+      }
+      return params.length ? "?" + params.join("&") : "";
+    }
+
+    async function loadOpenTreks() {
+      userError.value = "";
+      const { res, body } = await api("/api/user/treks" + trekQueryString());
+      if (!res.ok) {
+        userError.value = (body && body.error) || "Failed to load treks";
+        return;
+      }
+      openTreks.value = body || [];
+    }
+
+    async function loadMyBookings() {
+      userError.value = "";
+      const { res, body } = await api("/api/user/bookings");
+      if (!res.ok) {
+        userError.value = (body && body.error) || "Failed to load bookings";
+        return;
+      }
+      myBookings.value = body || [];
+    }
+
+    async function loadUserProfileForm() {
+      const { res, body } = await api("/api/user/profile");
+      if (!res.ok) return;
+      profileForm.value = {
+        name: body.name || "",
+        phone: body.phone || "",
+        password: "",
+      };
+    }
+
+    async function loadUserDashboard() {
+      await Promise.all([loadOpenTreks(), loadMyBookings(), loadUserProfileForm()]);
+    }
+
+    async function bookTrek(trekId) {
+      userError.value = "";
+      userInfo.value = "";
+      const { res, body } = await api("/api/user/treks/" + trekId + "/book", { method: "POST" });
+      if (!res.ok) {
+        userError.value = (body && body.error) || "Booking failed";
+        return;
+      }
+      userInfo.value = "Booked: " + (body.trek_name || "trek");
+      await loadUserDashboard();
+      userTab.value = "bookings";
+    }
+
+    async function cancelMyBooking(bookingId) {
+      userError.value = "";
+      userInfo.value = "";
+      if (!confirm("Cancel this booking?")) return;
+      const { res, body } = await api("/api/user/bookings/" + bookingId + "/cancel", {
+        method: "PATCH",
+      });
+      if (!res.ok) {
+        userError.value = (body && body.error) || "Cancel failed";
+        return;
+      }
+      userInfo.value = "Booking cancelled";
+      await loadUserDashboard();
+    }
+
+    async function saveUserProfile() {
+      userError.value = "";
+      userInfo.value = "";
+      const payload = {
+        name: profileForm.value.name,
+        phone: profileForm.value.phone,
+      };
+      if (profileForm.value.password) {
+        payload.password = profileForm.value.password;
+      }
+      const { res, body } = await api("/api/user/profile", {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) {
+        userError.value = (body && body.error) || "Profile update failed";
+        return;
+      }
+      name.value = body.name;
+      localStorage.setItem(NAME_KEY, body.name);
+      profileForm.value.password = "";
+      userInfo.value = "Profile updated";
+      await loadMe();
+    }
+
     function applyHash() {
       const hash = (window.location.hash || "#login").replace("#", "");
       if (hash === "register") {
@@ -438,6 +553,7 @@ createApp({
         loadMe();
         if (hash === "admin") loadAdminData();
         if (hash === "staff") loadStaffDashboard();
+        if (hash === "user") loadUserDashboard();
         return;
       }
       go(token.value ? roleHome(role.value) : "login");
@@ -458,6 +574,9 @@ createApp({
       if (p === "staff") {
         selectedStaffTrek.value = null;
         loadStaffDashboard();
+      }
+      if (p === "user") {
+        loadUserDashboard();
       }
     });
 
@@ -509,6 +628,19 @@ createApp({
       backToStaffList,
       saveStaffTrek,
       updateParticipantStatus,
+      userTab,
+      userError,
+      userInfo,
+      openTreks,
+      myBookings,
+      trekFilters,
+      profileForm,
+      bookedCount,
+      loadOpenTreks,
+      loadUserDashboard,
+      bookTrek,
+      cancelMyBooking,
+      saveUserProfile,
     };
   },
   template: `
@@ -960,12 +1092,122 @@ createApp({
     </div>
 
     <div v-else-if="page === 'user'" class="container py-4">
-      <div class="card shadow-sm">
-        <div class="card-body">
-          <h1 class="h3">My dashboard</h1>
-          <p class="text-muted">Your bookings will appear here later.</p>
-          <p v-if="me">Signed in as <strong>{{ me.name }}</strong> &lt;{{ me.email }}&gt;</p>
-          <p v-else class="text-muted">Loading profile...</p>
+      <h1 class="h3 mb-1">My dashboard</h1>
+      <p v-if="me" class="text-muted">Signed in as <strong>{{ me.name }}</strong> &lt;{{ me.email }}&gt;</p>
+      <p class="mb-3">Active bookings: <strong>{{ bookedCount }}</strong></p>
+      <div v-if="userError" class="alert alert-danger py-2">{{ userError }}</div>
+      <div v-if="userInfo" class="alert alert-success py-2">{{ userInfo }}</div>
+
+      <ul class="nav nav-tabs mb-3">
+        <li class="nav-item">
+          <button class="nav-link" :class="{ active: userTab === 'treks' }" @click="userTab = 'treks'">Available treks</button>
+        </li>
+        <li class="nav-item">
+          <button class="nav-link" :class="{ active: userTab === 'bookings' }" @click="userTab = 'bookings'">My bookings</button>
+        </li>
+        <li class="nav-item">
+          <button class="nav-link" :class="{ active: userTab === 'profile' }" @click="userTab = 'profile'">Profile</button>
+        </li>
+      </ul>
+
+      <div v-if="userTab === 'treks'">
+        <div class="row g-2 mb-3">
+          <div class="col-md-3">
+            <select v-model="trekFilters.difficulty" class="form-select">
+              <option value="">Any difficulty</option>
+              <option>Easy</option>
+              <option>Moderate</option>
+              <option>Hard</option>
+            </select>
+          </div>
+          <div class="col-md-3">
+            <input v-model="trekFilters.location" class="form-control" placeholder="Location">
+          </div>
+          <div class="col-md-2">
+            <input v-model="trekFilters.duration_days" type="number" min="1" class="form-control" placeholder="Min days">
+          </div>
+          <div class="col-md-3">
+            <input v-model="trekFilters.q" class="form-control" placeholder="Search name/location">
+          </div>
+          <div class="col-md-1">
+            <button class="btn btn-success w-100" @click="loadOpenTreks">Go</button>
+          </div>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-sm table-striped align-middle">
+            <thead>
+              <tr>
+                <th>Name</th><th>Difficulty</th><th>Days</th><th>Slots</th><th></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="t in openTreks" :key="t.id">
+                <td>{{ t.name }}<div class="small text-muted">{{ t.location }}</div></td>
+                <td>{{ t.difficulty }}</td>
+                <td>{{ t.duration_days }}</td>
+                <td>{{ t.available_slots }}</td>
+                <td>
+                  <button class="btn btn-sm btn-success" :disabled="t.available_slots < 1" @click="bookTrek(t.id)">Book</button>
+                </td>
+              </tr>
+              <tr v-if="!openTreks.length">
+                <td colspan="5" class="text-muted">No open treks match your filters.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div v-else-if="userTab === 'bookings'">
+        <div class="table-responsive">
+          <table class="table table-sm table-striped align-middle">
+            <thead>
+              <tr>
+                <th>Trek</th><th>Trek status</th><th>Booking</th><th>Date</th><th></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="b in myBookings" :key="b.id">
+                <td>{{ b.trek_name }}<div class="small text-muted">{{ b.trek_location }} · {{ b.difficulty }}</div></td>
+                <td>{{ b.trek_status }}</td>
+                <td>
+                  <span v-if="b.status === 'Booked'" class="badge text-bg-success">Booked</span>
+                  <span v-else-if="b.status === 'Cancelled'" class="badge text-bg-secondary">Cancelled</span>
+                  <span v-else class="badge text-bg-primary">{{ b.status }}</span>
+                </td>
+                <td>{{ b.booking_date }}</td>
+                <td>
+                  <button v-if="b.status === 'Booked'" class="btn btn-sm btn-outline-danger" @click="cancelMyBooking(b.id)">Cancel</button>
+                </td>
+              </tr>
+              <tr v-if="!myBookings.length">
+                <td colspan="5" class="text-muted">No bookings yet.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div v-else-if="userTab === 'profile'">
+        <div class="card" style="max-width: 480px;">
+          <div class="card-body">
+            <h2 class="h5">Edit profile</h2>
+            <form @submit.prevent="saveUserProfile">
+              <div class="mb-2">
+                <label class="form-label">Name</label>
+                <input v-model="profileForm.name" class="form-control" required>
+              </div>
+              <div class="mb-2">
+                <label class="form-label">Phone</label>
+                <input v-model="profileForm.phone" class="form-control">
+              </div>
+              <div class="mb-3">
+                <label class="form-label">New password (optional)</label>
+                <input v-model="profileForm.password" type="password" class="form-control" minlength="6">
+              </div>
+              <button class="btn btn-success" type="submit">Save profile</button>
+            </form>
+          </div>
         </div>
       </div>
     </div>
