@@ -11,7 +11,8 @@ Flask + SQLite backend for managing treks, staff, and trekker bookings.
 | 2 — Auth + RBAC (JWT + Vue CDN) | Done |
 | 3 — Admin dashboard and management | Done |
 | 4 — Staff dashboard and trek ops | Done |
-| 5+ | Not started |
+| 5 — User dashboard and booking | Done |
+| 6+ | Not started |
 
 ## Setup
 
@@ -41,6 +42,54 @@ SQLite file is created at `instance/tma.db`. Tables and the Admin user are creat
 | Password | `Staff@123` |
 
 Also seeds an assigned Open trek and a demo trekker booking (`demo.trekker@test.com` / `Trek@123`) so staff can see registered counts.
+
+## Milestone 5 — User Dashboard and Trek Booking
+
+Trekkers can:
+
+- Update profile (name, phone, password)
+- Browse **Open** treks with filters (difficulty, location, min duration, search)
+- Book treks (blocks Closed/full/duplicate Booked)
+- View bookings/history and cancel Booked bookings (slots restored)
+
+### User API examples (PowerShell)
+
+```powershell
+# Register + login
+Invoke-RestMethod -Method POST -Uri http://127.0.0.1:5000/api/auth/register `
+  -ContentType "application/json" `
+  -Body '{"name":"New Trekker","email":"newtrek@test.com","password":"Trek@123"}'
+$login = Invoke-RestMethod -Method POST -Uri http://127.0.0.1:5000/api/auth/login `
+  -ContentType "application/json" `
+  -Body '{"email":"newtrek@test.com","password":"Trek@123"}'
+$h = @{ Authorization = "Bearer $($login.access_token)" }
+
+# Open treks + filters
+Invoke-RestMethod -Uri "http://127.0.0.1:5000/api/user/treks?difficulty=Easy" -Headers $h
+
+# Book (replace id)
+Invoke-RestMethod -Method POST -Uri http://127.0.0.1:5000/api/user/treks/1/book -Headers $h
+
+# My bookings + cancel
+Invoke-RestMethod -Uri http://127.0.0.1:5000/api/user/bookings -Headers $h
+Invoke-RestMethod -Method PATCH -Uri http://127.0.0.1:5000/api/user/bookings/1/cancel -Headers $h
+```
+
+### UI checks
+
+1. Register/login as trekker → My dashboard tabs: Available treks / My bookings / Profile.
+2. Filter treks → Book → appears under My bookings with Cancel.
+3. Cancel → slots increase; can book again if Cancelled.
+4. Closed or full trek booking fails via API.
+
+### Manual checklist
+
+- [ ] Profile update works
+- [ ] Only Open treks listed
+- [ ] Book decrements slots; duplicate Booked → 409
+- [ ] Closed / 0 slots → 400
+- [ ] Cancel increments slots
+- [ ] Staff token cannot call `/api/user/*` (403)
 
 ## Milestone 4 — Staff Dashboard and Trek Operations
 
