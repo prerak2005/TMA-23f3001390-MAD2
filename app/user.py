@@ -4,7 +4,7 @@ from sqlalchemy import or_
 
 from app import db
 from app.decorators import role_required
-from app.models import Trek, User
+from app.models import Booking, Trek, User
 
 user_bp = Blueprint("user", __name__, url_prefix="/api/user")
 
@@ -116,3 +116,53 @@ def get_open_trek(trek_id):
     if not trek or trek.status != "Open":
         return jsonify({"error": "trek not found"}), 404
     return jsonify(open_trek_to_dict(trek)), 200
+
+
+def booking_to_dict(booking):
+    trek = booking.trek
+    return {
+        "id": booking.id,
+        "trek_id": booking.trek_id,
+        "trek_name": trek.name if trek else None,
+        "trek_location": trek.location if trek else None,
+        "trek_status": trek.status if trek else None,
+        "difficulty": trek.difficulty if trek else None,
+        "duration_days": trek.duration_days if trek else None,
+        "booking_date": booking.booking_date.isoformat() if booking.booking_date else None,
+        "status": booking.status,
+        "payment_status": booking.payment_status,
+    }
+
+
+@user_bp.post("/treks/<int:trek_id>/book")
+@role_required("trekker")
+def book_trek(trek_id):
+    user = current_user()
+    if not user:
+        return jsonify({"error": "user not found"}), 404
+
+    trek = Trek.query.get(trek_id)
+    if not trek:
+        return jsonify({"error": "trek not found"}), 404
+    if trek.status != "Open":
+        return jsonify({"error": "trek is not open for booking"}), 400
+    if trek.available_slots < 1:
+        return jsonify({"error": "no available slots"}), 400
+
+    existing = Booking.query.filter_by(user_id=user.id, trek_id=trek.id).first()
+    if existing:
+        if existing.status == "Booked":
+            return jsonify({"error": "already booked this trek"}), 409
+        if existing.status == "Completed":
+            return jsonify({"error": "trek already completed for this user"}), 409
+        # Cancelled -> reopen
+        existing.status = "Booked"
+        trek.available_slots -= 1
+        db.session.commit()
+        return jsonify(booking_to_dict(existing)), 200
+
+    booking = Booking(user_id=user.id, trek_id=trek.id, status="Booked")
+    trek.available_slots -= 1
+    db.session.add(booking)
+    db.session.commit()
+    return jsonify(booking_to_dict(booking)), 201
