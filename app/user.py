@@ -166,3 +166,40 @@ def book_trek(trek_id):
     db.session.add(booking)
     db.session.commit()
     return jsonify(booking_to_dict(booking)), 201
+
+
+@user_bp.get("/bookings")
+@role_required("trekker")
+def list_my_bookings():
+    user = current_user()
+    if not user:
+        return jsonify({"error": "user not found"}), 404
+
+    query = Booking.query.filter_by(user_id=user.id)
+    status = (request.args.get("status") or "").strip()
+    if status:
+        query = query.filter_by(status=status)
+
+    bookings = query.order_by(Booking.id.desc()).all()
+    return jsonify([booking_to_dict(b) for b in bookings]), 200
+
+
+@user_bp.patch("/bookings/<int:booking_id>/cancel")
+@role_required("trekker")
+def cancel_booking(booking_id):
+    user = current_user()
+    if not user:
+        return jsonify({"error": "user not found"}), 404
+
+    booking = Booking.query.filter_by(id=booking_id, user_id=user.id).first()
+    if not booking:
+        return jsonify({"error": "booking not found"}), 404
+    if booking.status != "Booked":
+        return jsonify({"error": "only Booked bookings can be cancelled"}), 400
+
+    booking.status = "Cancelled"
+    trek = booking.trek
+    if trek is not None:
+        trek.available_slots += 1
+    db.session.commit()
+    return jsonify(booking_to_dict(booking)), 200
