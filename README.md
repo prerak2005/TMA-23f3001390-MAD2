@@ -10,7 +10,8 @@ Flask + SQLite backend for managing treks, staff, and trekker bookings.
 | 1 — Database models & schema | Done |
 | 2 — Auth + RBAC (JWT + Vue CDN) | Done |
 | 3 — Admin dashboard and management | Done |
-| 4+ | Not started |
+| 4 — Staff dashboard and trek ops | Done |
+| 5+ | Not started |
 
 ## Setup
 
@@ -31,6 +32,59 @@ SQLite file is created at `instance/tma.db`. Tables and the Admin user are creat
 |-------|--------|
 | Email | `admin@tma.local` |
 | Password | `Admin@123` |
+
+### Demo Staff (seeded)
+
+| Field | Value |
+|-------|--------|
+| Email | `staff1@test.com` |
+| Password | `Staff@123` |
+
+Also seeds an assigned Open trek and a demo trekker booking (`demo.trekker@test.com` / `Trek@123`) so staff can see registered counts.
+
+## Milestone 4 — Staff Dashboard and Trek Operations
+
+Staff can only manage treks assigned to them:
+
+- Dashboard: assigned treks + registered (Booked) count
+- Update slots and status: `Open` / `Closed` / `Ongoing` / `Completed`
+- View participants; set booking status Booked / Cancelled / Completed
+- Unassigned trek access → 403
+
+### Staff API examples (PowerShell)
+
+```powershell
+$login = Invoke-RestMethod -Method POST -Uri http://127.0.0.1:5000/api/auth/login `
+  -ContentType "application/json" `
+  -Body '{"email":"staff1@test.com","password":"Staff@123"}'
+$h = @{ Authorization = "Bearer $($login.access_token)" }
+
+# Assigned treks + counts
+Invoke-RestMethod -Uri http://127.0.0.1:5000/api/staff/dashboard -Headers $h
+
+# Update slots/status (replace trek id)
+Invoke-RestMethod -Method PATCH -Uri http://127.0.0.1:5000/api/staff/treks/1 -Headers $h `
+  -ContentType "application/json" `
+  -Body '{"available_slots":8,"status":"Ongoing"}'
+
+# Participants
+Invoke-RestMethod -Uri http://127.0.0.1:5000/api/staff/treks/1/participants -Headers $h
+```
+
+### UI checks
+
+1. Login as `staff1@test.com` → Staff dashboard lists assigned treks and registered counts.
+2. Manage a trek → change slots/status → Save.
+3. Participants → Cancel / Complete / Booked.
+4. Admin/trekker tokens cannot call `/api/staff/dashboard` (403).
+
+### Manual checklist
+
+- [ ] Staff login works with seeded account
+- [ ] Dashboard shows only assigned treks
+- [ ] Slots + status update works; `Pending` rejected
+- [ ] Participants list + booking status update
+- [ ] Wrong trek / unassigned → 403/404
 
 ## Milestone 3 — Admin Dashboard and Management
 
