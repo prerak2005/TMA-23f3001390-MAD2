@@ -10,7 +10,7 @@ from app.models import Booking, StaffProfile, Trek, User
 admin_bp = Blueprint("admin", __name__, url_prefix="/api/admin")
 
 ALLOWED_DIFFICULTY = {"Easy", "Moderate", "Hard"}
-ALLOWED_STATUS = {"Pending", "Approved", "Open", "Closed", "Completed"}
+ALLOWED_STATUS = {"Pending", "Approved", "Open", "Closed", "Ongoing", "Completed"}
 
 
 def trek_to_dict(trek):
