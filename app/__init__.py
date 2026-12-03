@@ -27,8 +27,9 @@ def create_app(config_class=Config):
     from app import models  # noqa: F401
 
     from app.admin import admin_bp
-    from app.auth import auth_bp, user_bp
+    from app.auth import auth_bp
     from app.staff import staff_bp
+    from app.user import user_bp
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(admin_bp)

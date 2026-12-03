@@ -2,11 +2,9 @@ from flask import Blueprint, jsonify, request
 from flask_jwt_extended import create_access_token, get_jwt_identity, jwt_required
 
 from app import db
-from app.decorators import role_required
 from app.models import User
 
 auth_bp = Blueprint("auth", __name__, url_prefix="/api/auth")
-user_bp = Blueprint("user", __name__, url_prefix="/api/user")
 
 
 @auth_bp.post("/register")
@@ -79,9 +77,3 @@ def me():
         "email": user.email,
         "role": user.role,
     }), 200
-
-
-@user_bp.get("/ping")
-@role_required("trekker")
-def user_ping():
-    return jsonify({"ok": True, "role": "trekker"}), 200
