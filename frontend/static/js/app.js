@@ -61,6 +61,13 @@ createApp({
       contact_details: "",
     });
 
+    const staffError = ref("");
+    const staffInfo = ref("");
+    const staffTreks = ref([]);
+    const selectedStaffTrek = ref(null);
+    const staffTrekEdit = ref({ available_slots: 0, status: "Open" });
+    const staffParticipants = ref([]);
+
     const isLoggedIn = computed(() => Boolean(token.value));
 
     function saveSession(data) {
@@ -331,6 +338,82 @@ createApp({
       await loadAdminData();
     }
 
+    async function loadStaffDashboard() {
+      staffError.value = "";
+      const { res, body } = await api("/api/staff/dashboard");
+      if (!res.ok) {
+        staffError.value = (body && body.error) || "Failed to load staff dashboard";
+        return;
+      }
+      staffTreks.value = body.treks || [];
+    }
+
+    async function openStaffTrek(trek) {
+      staffError.value = "";
+      staffInfo.value = "";
+      const detail = await api("/api/staff/treks/" + trek.id);
+      if (!detail.res.ok) {
+        staffError.value = (detail.body && detail.body.error) || "Failed to load trek";
+        return;
+      }
+      selectedStaffTrek.value = detail.body;
+      staffTrekEdit.value = {
+        available_slots: detail.body.available_slots,
+        status: detail.body.status,
+      };
+      const parts = await api("/api/staff/treks/" + trek.id + "/participants");
+      if (!parts.res.ok) {
+        staffError.value = (parts.body && parts.body.error) || "Failed to load participants";
+        return;
+      }
+      staffParticipants.value = parts.body || [];
+    }
+
+    function backToStaffList() {
+      selectedStaffTrek.value = null;
+      staffParticipants.value = [];
+      loadStaffDashboard();
+    }
+
+    async function saveStaffTrek() {
+      if (!selectedStaffTrek.value) return;
+      staffError.value = "";
+      staffInfo.value = "";
+      const { res, body } = await api("/api/staff/treks/" + selectedStaffTrek.value.id, {
+        method: "PATCH",
+        body: JSON.stringify({
+          available_slots: Number(staffTrekEdit.value.available_slots),
+          status: staffTrekEdit.value.status,
+        }),
+      });
+      if (!res.ok) {
+        staffError.value = (body && body.error) || "Update trek failed";
+        return;
+      }
+      selectedStaffTrek.value = body;
+      staffInfo.value = "Trek updated";
+      await loadStaffDashboard();
+    }
+
+    async function updateParticipantStatus(bookingId, status) {
+      if (!selectedStaffTrek.value) return;
+      staffError.value = "";
+      staffInfo.value = "";
+      const { res, body } = await api(
+        "/api/staff/treks/" + selectedStaffTrek.value.id + "/participants/" + bookingId,
+        {
+          method: "PATCH",
+          body: JSON.stringify({ status: status }),
+        }
+      );
+      if (!res.ok) {
+        staffError.value = (body && body.error) || "Update participant failed";
+        return;
+      }
+      staffInfo.value = "Participant updated";
+      await openStaffTrek(selectedStaffTrek.value);
+    }
+
     function applyHash() {
       const hash = (window.location.hash || "#login").replace("#", "");
       if (hash === "register") {
@@ -354,6 +437,7 @@ createApp({
         page.value = hash;
         loadMe();
         if (hash === "admin") loadAdminData();
+        if (hash === "staff") loadStaffDashboard();
         return;
       }
       go(token.value ? roleHome(role.value) : "login");
@@ -370,6 +454,10 @@ createApp({
       }
       if (p === "admin") {
         loadAdminData();
+      }
+      if (p === "staff") {
+        selectedStaffTrek.value = null;
+        loadStaffDashboard();
       }
     });
 
@@ -410,6 +498,17 @@ createApp({
       createStaff,
       patchStaff,
       patchUser,
+      staffError,
+      staffInfo,
+      staffTreks,
+      selectedStaffTrek,
+      staffTrekEdit,
+      staffParticipants,
+      loadStaffDashboard,
+      openStaffTrek,
+      backToStaffList,
+      saveStaffTrek,
+      updateParticipantStatus,
     };
   },
   template: `
@@ -579,6 +678,7 @@ createApp({
                       <option>Approved</option>
                       <option>Open</option>
                       <option>Closed</option>
+                      <option>Ongoing</option>
                       <option>Completed</option>
                     </select>
                   </div>
@@ -766,12 +866,95 @@ createApp({
     </div>
 
     <div v-else-if="page === 'staff'" class="container py-4">
-      <div class="card shadow-sm">
-        <div class="card-body">
-          <h1 class="h3">Staff dashboard</h1>
-          <p class="text-muted">Trek operations will appear here later.</p>
-          <p v-if="me">Signed in as <strong>{{ me.name }}</strong> &lt;{{ me.email }}&gt;</p>
-          <p v-else class="text-muted">Loading profile...</p>
+      <h1 class="h3 mb-3">Staff dashboard</h1>
+      <p v-if="me" class="text-muted">Signed in as <strong>{{ me.name }}</strong> &lt;{{ me.email }}&gt;</p>
+      <div v-if="staffError" class="alert alert-danger py-2">{{ staffError }}</div>
+      <div v-if="staffInfo" class="alert alert-success py-2">{{ staffInfo }}</div>
+
+      <div v-if="!selectedStaffTrek">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <h2 class="h5 mb-0">Assigned treks</h2>
+          <button class="btn btn-sm btn-outline-success" @click="loadStaffDashboard">Refresh</button>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-sm table-striped align-middle">
+            <thead>
+              <tr>
+                <th>ID</th><th>Name</th><th>Status</th><th>Slots</th><th>Registered</th><th></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="t in staffTreks" :key="t.id">
+                <td>{{ t.id }}</td>
+                <td>{{ t.name }}<div class="small text-muted">{{ t.location }} · {{ t.difficulty }}</div></td>
+                <td>{{ t.status }}</td>
+                <td>{{ t.available_slots }}</td>
+                <td>{{ t.registered_count }}</td>
+                <td><button class="btn btn-sm btn-outline-primary" @click="openStaffTrek(t)">Manage</button></td>
+              </tr>
+              <tr v-if="!staffTreks.length">
+                <td colspan="6" class="text-muted">No treks assigned yet.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div v-else>
+        <button class="btn btn-sm btn-outline-secondary mb-3" @click="backToStaffList">Back to list</button>
+        <div class="row g-3">
+          <div class="col-lg-5">
+            <div class="card">
+              <div class="card-body">
+                <h2 class="h5">{{ selectedStaffTrek.name }}</h2>
+                <p class="text-muted small mb-3">{{ selectedStaffTrek.location }} · {{ selectedStaffTrek.difficulty }}</p>
+                <form @submit.prevent="saveStaffTrek">
+                  <div class="mb-2">
+                    <label class="form-label">Available slots</label>
+                    <input v-model.number="staffTrekEdit.available_slots" type="number" min="0" class="form-control" required>
+                  </div>
+                  <div class="mb-3">
+                    <label class="form-label">Status</label>
+                    <select v-model="staffTrekEdit.status" class="form-select" required>
+                      <option>Open</option>
+                      <option>Closed</option>
+                      <option>Ongoing</option>
+                      <option>Completed</option>
+                    </select>
+                  </div>
+                  <button class="btn btn-success" type="submit">Save trek</button>
+                </form>
+              </div>
+            </div>
+          </div>
+          <div class="col-lg-7">
+            <div class="card">
+              <div class="card-body">
+                <h2 class="h5">Participants</h2>
+                <div class="table-responsive">
+                  <table class="table table-sm table-striped align-middle">
+                    <thead>
+                      <tr><th>Name</th><th>Status</th><th></th></tr>
+                    </thead>
+                    <tbody>
+                      <tr v-for="p in staffParticipants" :key="p.booking_id">
+                        <td>{{ p.user_name }}<div class="small text-muted">{{ p.user_email }}</div></td>
+                        <td>{{ p.status }}</td>
+                        <td class="text-nowrap">
+                          <button class="btn btn-sm btn-outline-secondary" @click="updateParticipantStatus(p.booking_id, 'Cancelled')">Cancel</button>
+                          <button class="btn btn-sm btn-outline-success" @click="updateParticipantStatus(p.booking_id, 'Completed')">Complete</button>
+                          <button class="btn btn-sm btn-outline-primary" @click="updateParticipantStatus(p.booking_id, 'Booked')">Booked</button>
+                        </td>
+                      </tr>
+                      <tr v-if="!staffParticipants.length">
+                        <td colspan="3" class="text-muted">No participants yet.</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </div>
