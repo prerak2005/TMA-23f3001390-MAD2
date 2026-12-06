@@ -12,7 +12,8 @@ Flask + SQLite backend for managing treks, staff, and trekker bookings.
 | 3 — Admin dashboard and management | Done |
 | 4 — Staff dashboard and trek ops | Done |
 | 5 — User dashboard and booking | Done |
-| 6+ | Not started |
+| 6 — Booking history and status tracking | Done |
+| 7+ | Not started |
 
 ## Setup
 
@@ -42,6 +43,44 @@ SQLite file is created at `instance/tma.db`. Tables and the Admin user are creat
 | Password | `Staff@123` |
 
 Also seeds an assigned Open trek and a demo trekker booking (`demo.trekker@test.com` / `Trek@123`) so staff can see registered counts.
+
+## Milestone 6 — Booking History and Status Tracking
+
+Hardens history/completion on top of M3–M5 rules (Open-only booking, slot limits, Booked/Cancelled/Completed, staff assignment isolation, admin all-bookings).
+
+- Staff marks trek **Completed** → remaining **Booked** participants become **Completed** (slots not restored)
+- Staff cancels a **Booked** participant → `available_slots += 1`
+- User History tab shows Cancelled/Completed with trek dates and assigned staff
+- Admin bookings: filter by `status` and search `q` (user name/email/trek name); optional `trek_id`
+
+### Admin booking filter examples (PowerShell)
+
+```powershell
+$login = Invoke-RestMethod -Method POST -Uri http://127.0.0.1:5000/api/auth/login `
+  -ContentType "application/json" `
+  -Body '{"email":"admin@tma.local","password":"Admin@123"}'
+$h = @{ Authorization = "Bearer $($login.access_token)" }
+
+Invoke-RestMethod -Uri "http://127.0.0.1:5000/api/admin/bookings?status=Completed" -Headers $h
+Invoke-RestMethod -Uri "http://127.0.0.1:5000/api/admin/bookings?q=Valley" -Headers $h
+```
+
+### UI checks
+
+1. Trekker → History tab lists Cancelled/Completed with start/end dates.
+2. Staff completes assigned trek → Booked participants flip to Completed; slots unchanged.
+3. Admin Bookings tab → filter Completed; search by trek name.
+
+### Manual checklist (M3–M6 rules)
+
+- [ ] Book only when trek is Open and slots remain
+- [ ] No overbook; unique active booking per user/trek
+- [ ] Booking statuses: Booked / Cancelled / Completed
+- [ ] User sees only own bookings; History shows completion detail
+- [ ] Staff only assigned treks/participants (others 403)
+- [ ] Trek Completed cascades Booked → Completed without restoring slots
+- [ ] Staff/user cancel from Booked restores one slot
+- [ ] Admin can list and filter all historical bookings (`status`, `q`)
 
 ## Milestone 5 — User Dashboard and Trek Booking
 
@@ -77,7 +116,7 @@ Invoke-RestMethod -Method PATCH -Uri http://127.0.0.1:5000/api/user/bookings/1/c
 
 ### UI checks
 
-1. Register/login as trekker → My dashboard tabs: Available treks / My bookings / Profile.
+1. Register/login as trekker → My dashboard tabs: Available treks / My bookings / History / Profile.
 2. Filter treks → Book → appears under My bookings with Cancel.
 3. Cancel → slots increase; can book again if Cancelled.
 4. Closed or full trek booking fails via API.
@@ -143,7 +182,7 @@ Admin JWT APIs + Vue Bootstrap tabs on `#admin`:
 - Trek create / update / delete / search / assign staff
 - Staff create + deactivate / blacklist
 - Trekker list + deactivate / blacklist
-- Bookings history (read-only)
+- Bookings history (read-only; status/search filters in M6)
 
 ### Admin API examples (PowerShell)
 
