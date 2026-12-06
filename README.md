@@ -13,7 +13,7 @@ Flask + SQLite backend for managing treks, staff, and trekker bookings.
 | 4 — Staff dashboard and trek ops | Done |
 | 5 — User dashboard and booking | Done |
 | 6 — Booking history and status tracking | Done |
-| 7 — Backend jobs (Celery + Redis) | In progress |
+| 7 — Backend jobs (Celery + Redis) | Done |
 | 8+ | Not started |
 
 ## Setup
@@ -75,6 +75,55 @@ Quick ping test (Redis + worker running):
 | Password | `Staff@123` |
 
 Also seeds an assigned Open trek and a demo trekker booking (`demo.trekker@test.com` / `Trek@123`) so staff can see registered counts.
+
+## Milestone 7 — Backend Jobs (Celery + Redis)
+
+Async jobs on Redis via Celery worker + Beat:
+
+- **Daily trek reminders** (Beat 09:00 UTC): Booked bookings whose trek starts in `REMINDER_DAYS_AHEAD` days → Email / GChat / SMS log stubs + optional Webhook POST (`instance/notifications.log`)
+- **Monthly admin report** (Beat 1st 08:00 UTC): HTML + PDF under `instance/reports/` (treks conducted, participants, popular treks); admin can also trigger manually
+- **User CSV history export**: async `ExportJob`; poll status; download when complete; notify on completion
+
+### Job API examples (PowerShell)
+
+```powershell
+$admin = Invoke-RestMethod -Method POST -Uri http://127.0.0.1:5000/api/auth/login `
+  -ContentType "application/json" `
+  -Body '{"email":"admin@tma.local","password":"Admin@123"}'
+$ah = @{ Authorization = "Bearer $($admin.access_token)" }
+
+# Run reminders now
+Invoke-RestMethod -Method POST -Uri http://127.0.0.1:5000/api/admin/jobs/reminders/run -Headers $ah
+
+# Monthly report (current month) + list
+Invoke-RestMethod -Method POST -Uri http://127.0.0.1:5000/api/admin/reports/monthly `
+  -Headers $ah -ContentType "application/json" -Body '{"year":2026,"month":12}'
+Invoke-RestMethod -Uri http://127.0.0.1:5000/api/admin/reports -Headers $ah
+
+# Trekker CSV export
+$user = Invoke-RestMethod -Method POST -Uri http://127.0.0.1:5000/api/auth/login `
+  -ContentType "application/json" `
+  -Body '{"email":"demo.trekker@test.com","password":"Trek@123"}'
+$uh = @{ Authorization = "Bearer $($user.access_token)" }
+$job = Invoke-RestMethod -Method POST -Uri http://127.0.0.1:5000/api/user/exports/history.csv -Headers $uh
+Invoke-RestMethod -Uri "http://127.0.0.1:5000/api/user/exports/$($job.id)" -Headers $uh
+```
+
+### UI checks
+
+1. Admin Overview → Generate this month → HTML/PDF appear and download.
+2. Trekker History → Export CSV → status becomes completed → Download.
+3. With Redis + worker + beat running, scheduled reminders/reports enqueue automatically.
+
+### Manual checklist
+
+- [ ] Redis reachable at `127.0.0.1:6379` (or set `CELERY_BROKER_URL`)
+- [ ] Celery worker starts (`--pool=solo` on Windows)
+- [ ] Celery Beat starts with daily + monthly schedules
+- [ ] Reminder task writes Email/GChat/SMS/Webhook lines to `instance/notifications.log`
+- [ ] Monthly report HTML + PDF created under `instance/reports/`
+- [ ] CSV export creates `ExportJob`, notifies user, download works for owner only
+- [ ] `CELERY_TASK_ALWAYS_EAGER=1` runs tasks in-process for local demos without a worker
 
 ## Milestone 6 — Booking History and Status Tracking
 
