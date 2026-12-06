@@ -30,6 +30,9 @@ class User(db.Model):
     bookings = db.relationship(
         "Booking", back_populates="user", cascade="all, delete-orphan"
     )
+    export_jobs = db.relationship(
+        "ExportJob", back_populates="user", cascade="all, delete-orphan"
+    )
 
     def set_password(self, password):
         self.password_hash = generate_password_hash(password)
@@ -106,3 +109,23 @@ class Booking(db.Model):
 
     user = db.relationship("User", back_populates="bookings")
     trek = db.relationship("Trek", back_populates="bookings")
+
+
+class ExportJob(db.Model):
+    __tablename__ = "export_jobs"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
+    job_type = db.Column(db.String(40), nullable=False, default="csv_history")
+    status = db.Column(
+        db.String(20), nullable=False, default="pending"
+    )  # pending / running / completed / failed
+    file_path = db.Column(db.String(500), nullable=True)
+    error_message = db.Column(db.Text, nullable=True)
+    created_at = db.Column(
+        db.DateTime, nullable=False, default=lambda: datetime.now(timezone.utc)
+    )
+    completed_at = db.Column(db.DateTime, nullable=True)
+
+    user = db.relationship("User", back_populates="export_jobs")
+

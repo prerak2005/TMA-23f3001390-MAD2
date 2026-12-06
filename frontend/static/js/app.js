@@ -77,6 +77,7 @@ createApp({
     const myBookings = ref([]);
     const trekFilters = ref({ difficulty: "", location: "", duration_days: "", q: "" });
     const profileForm = ref({ name: "", phone: "", password: "" });
+    const exportJob = ref(null);
     const bookedCount = computed(
       () => myBookings.value.filter((b) => b.status === "Booked").length
     );
@@ -534,6 +535,52 @@ createApp({
       myBookings.value = body || [];
     }
 
+    async function startHistoryExport() {
+      userError.value = "";
+      userInfo.value = "";
+      const { res, body } = await api("/api/user/exports/history.csv", { method: "POST" });
+      if (!res.ok) {
+        userError.value = (body && body.error) || "Failed to start export";
+        return;
+      }
+      exportJob.value = body;
+      userInfo.value = "CSV export started (job #" + body.id + ").";
+      if (body.status === "completed") {
+        userInfo.value = "CSV export ready — click Download.";
+        return;
+      }
+      for (let i = 0; i < 10; i++) {
+        await new Promise((r) => setTimeout(r, 800));
+        const poll = await api("/api/user/exports/" + body.id);
+        if (!poll.res.ok) break;
+        exportJob.value = poll.body;
+        if (poll.body.status === "completed" || poll.body.status === "failed") break;
+      }
+      if (exportJob.value && exportJob.value.status === "completed") {
+        userInfo.value = "CSV export ready — click Download.";
+      } else if (exportJob.value && exportJob.value.status === "failed") {
+        userError.value = exportJob.value.error_message || "Export failed";
+      }
+    }
+
+    async function downloadHistoryExport() {
+      if (!exportJob.value || !exportJob.value.id) return;
+      const res = await fetch("/api/user/exports/" + exportJob.value.id + "/download", {
+        headers: { Authorization: "Bearer " + token.value },
+      });
+      if (!res.ok) {
+        userError.value = "Download failed";
+        return;
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "trekking-history.csv";
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
     async function loadUserProfileForm() {
       const { res, body } = await api("/api/user/profile");
       if (!res.ok) return;
@@ -716,6 +763,9 @@ createApp({
       bookedCount,
       activeBookings,
       historyBookings,
+      exportJob,
+      startHistoryExport,
+      downloadHistoryExport,
       loadOpenTreks,
       loadUserDashboard,
       bookTrek,
@@ -1299,6 +1349,15 @@ createApp({
       </div>
 
       <div v-else-if="userTab === 'history'">
+        <div class="d-flex gap-2 mb-3">
+          <button class="btn btn-sm btn-success" @click="startHistoryExport">Export CSV</button>
+          <button
+            class="btn btn-sm btn-outline-success"
+            :disabled="!(exportJob && exportJob.download_ready)"
+            @click="downloadHistoryExport"
+          >Download</button>
+          <span class="small text-muted align-self-center" v-if="exportJob">Status: {{ exportJob.status }}</span>
+        </div>
         <div class="table-responsive">
           <table class="table table-sm table-striped align-middle">
             <thead>

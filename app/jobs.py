@@ -1,8 +1,11 @@
 import os
 
 from flask import Blueprint, current_app, jsonify, send_file
+from flask_jwt_extended import get_jwt_identity
 
+from app import db
 from app.decorators import role_required
+from app.models import ExportJob, User
 
 jobs_bp = Blueprint("jobs", __name__, url_prefix="/api")
 
@@ -11,6 +14,23 @@ def _reports_dir():
     base = os.path.abspath(os.path.join(current_app.root_path, "..", "instance", "reports"))
     os.makedirs(base, exist_ok=True)
     return base
+
+
+def _current_user():
+    email = get_jwt_identity()
+    return User.query.filter_by(email=email).first()
+
+
+def export_job_to_dict(job):
+    return {
+        "id": job.id,
+        "job_type": job.job_type,
+        "status": job.status,
+        "error_message": job.error_message,
+        "created_at": job.created_at.isoformat() if job.created_at else None,
+        "completed_at": job.completed_at.isoformat() if job.completed_at else None,
+        "download_ready": job.status == "completed" and bool(job.file_path),
+    }
 
 
 @jobs_bp.post("/admin/jobs/reminders/run")
@@ -72,3 +92,58 @@ def download_report(filename):
     if not os.path.isfile(path):
         return jsonify({"error": "report not found"}), 404
     return send_file(path, as_attachment=True, download_name=safe)
+
+
+@jobs_bp.post("/user/exports/history.csv")
+@role_required("trekker")
+def start_history_csv_export():
+    from app.tasks import export_user_history_csv
+
+    user = _current_user()
+    if not user:
+        return jsonify({"error": "user not found"}), 404
+
+    job = ExportJob(user_id=user.id, job_type="csv_history", status="pending")
+    db.session.add(job)
+    db.session.commit()
+
+    async_result = export_user_history_csv.delay(job.id)
+    payload = export_job_to_dict(job)
+    payload["task_id"] = async_result.id
+    if async_result.successful():
+        db.session.refresh(job)
+        payload = export_job_to_dict(job)
+        payload["task_id"] = async_result.id
+        payload["result"] = async_result.get()
+    return jsonify(payload), 202
+
+
+@jobs_bp.get("/user/exports/<int:job_id>")
+@role_required("trekker")
+def get_export_job(job_id):
+    user = _current_user()
+    if not user:
+        return jsonify({"error": "user not found"}), 404
+    job = ExportJob.query.filter_by(id=job_id, user_id=user.id).first()
+    if not job:
+        return jsonify({"error": "export not found"}), 404
+    return jsonify(export_job_to_dict(job)), 200
+
+
+@jobs_bp.get("/user/exports/<int:job_id>/download")
+@role_required("trekker")
+def download_export_job(job_id):
+    user = _current_user()
+    if not user:
+        return jsonify({"error": "user not found"}), 404
+    job = ExportJob.query.filter_by(id=job_id, user_id=user.id).first()
+    if not job:
+        return jsonify({"error": "export not found"}), 404
+    if job.status != "completed" or not job.file_path or not os.path.isfile(job.file_path):
+        return jsonify({"error": "export not ready"}), 400
+    return send_file(
+        job.file_path,
+        as_attachment=True,
+        download_name=os.path.basename(job.file_path),
+        mimetype="text/csv",
+    )

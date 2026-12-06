@@ -219,3 +219,93 @@ def generate_monthly_admin_report(year=None, month=None):
         "html_name": os.path.basename(html_path),
         "pdf_name": os.path.basename(pdf_path),
     }
+
+
+def _exports_dir():
+    import os
+
+    from flask import current_app
+
+    base = os.path.abspath(os.path.join(current_app.root_path, "..", "instance", "exports"))
+    os.makedirs(base, exist_ok=True)
+    return base
+
+
+@celery.task(name="app.tasks.export_user_history_csv")
+def export_user_history_csv(job_id):
+    import csv
+    import os
+    from datetime import datetime, timezone
+
+    from app import db
+    from app.models import Booking, ExportJob
+    from app.notifier import notify_all_channels
+
+    job = ExportJob.query.get(job_id)
+    if not job:
+        return {"ok": False, "error": "job not found"}
+
+    job.status = "running"
+    db.session.commit()
+
+    try:
+        bookings = (
+            Booking.query.filter_by(user_id=job.user_id)
+            .order_by(Booking.id.desc())
+            .all()
+        )
+        path = os.path.join(_exports_dir(), f"history-user{job.user_id}-job{job.id}.csv")
+        with open(path, "w", newline="", encoding="utf-8") as f:
+            writer = csv.writer(f)
+            writer.writerow(
+                [
+                    "trek_name",
+                    "location",
+                    "start_date",
+                    "end_date",
+                    "booking_status",
+                    "trek_status",
+                    "booking_date",
+                    "assigned_staff",
+                ]
+            )
+            for b in bookings:
+                trek = b.trek
+                staff = trek.assigned_staff if trek else None
+                writer.writerow(
+                    [
+                        trek.name if trek else "",
+                        trek.location if trek else "",
+                        trek.start_date.isoformat() if trek and trek.start_date else "",
+                        trek.end_date.isoformat() if trek and trek.end_date else "",
+                        b.status,
+                        trek.status if trek else "",
+                        b.booking_date.isoformat() if b.booking_date else "",
+                        staff.name if staff else "",
+                    ]
+                )
+
+        job.file_path = path
+        job.status = "completed"
+        job.completed_at = datetime.now(timezone.utc)
+        job.error_message = None
+        db.session.commit()
+
+        user = job.user
+        if user:
+            notify_all_channels(
+                recipient=user.email,
+                subject="Your trekking history CSV is ready",
+                message=f"Export job #{job.id} completed. Download it from your History tab.",
+                phone=user.phone,
+                extra={"job_id": job.id, "file_path": path},
+            )
+
+        return {"ok": True, "job_id": job.id, "file_path": path, "rows": len(bookings)}
+    except Exception as exc:
+        job.status = "failed"
+        job.error_message = str(exc)
+        job.completed_at = datetime.now(timezone.utc)
+        db.session.commit()
+        return {"ok": False, "job_id": job.id, "error": str(exc)}
+
