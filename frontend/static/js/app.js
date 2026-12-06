@@ -53,6 +53,7 @@ createApp({
     const staffSearch = ref("");
     const userSearch = ref("");
     const bookingFilters = ref({ status: "", q: "" });
+    const adminReports = ref([]);
     const trekForm = ref(emptyTrekForm());
     const staffForm = ref({
       name: "",
@@ -228,6 +229,51 @@ createApp({
       bookings.value = b.body;
     }
 
+    async function loadAdminReports() {
+      adminError.value = "";
+      const r = await api("/api/admin/reports");
+      if (!r.res.ok) {
+        adminError.value = (r.body && r.body.error) || "Failed to load reports";
+        return;
+      }
+      adminReports.value = r.body || [];
+    }
+
+    async function runMonthlyReport() {
+      adminError.value = "";
+      adminInfo.value = "";
+      const now = new Date();
+      const year = now.getFullYear();
+      const month = now.getMonth() + 1;
+      const r = await api("/api/admin/reports/monthly", {
+        method: "POST",
+        body: JSON.stringify({ year, month }),
+      });
+      if (!r.res.ok) {
+        adminError.value = (r.body && r.body.error) || "Failed to start report";
+        return;
+      }
+      adminInfo.value = "Monthly report job queued/completed.";
+      await loadAdminReports();
+    }
+
+    async function downloadAdminReport(name) {
+      const res = await fetch("/api/admin/reports/" + encodeURIComponent(name), {
+        headers: { Authorization: "Bearer " + token.value },
+      });
+      if (!res.ok) {
+        adminError.value = "Download failed";
+        return;
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = name;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
     async function loadAdminData() {
       adminError.value = "";
       const [s, t, st, u, b] = await Promise.all([
@@ -246,6 +292,7 @@ createApp({
       staffList.value = st.body;
       users.value = u.body;
       bookings.value = b.body;
+      await loadAdminReports();
     }
 
     function editTrek(trek) {
@@ -637,6 +684,10 @@ createApp({
       staffForm,
       loadAdminData,
       loadAdminBookings,
+      adminReports,
+      loadAdminReports,
+      runMonthlyReport,
+      downloadAdminReport,
       editTrek,
       resetTrekForm,
       saveTrek,
@@ -796,6 +847,21 @@ createApp({
               <li v-for="(count, status) in stats.treks_by_status" :key="status">{{ status }}: {{ count }}</li>
             </ul>
             <p class="text-muted mb-0" v-else>No treks yet.</p>
+          </div>
+        </div>
+        <div class="card mt-3">
+          <div class="card-body">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <h2 class="h6 mb-0">Monthly activity reports</h2>
+              <button class="btn btn-sm btn-success" @click="runMonthlyReport">Generate this month</button>
+            </div>
+            <ul class="mb-0" v-if="adminReports.length">
+              <li v-for="f in adminReports" :key="f.name">
+                {{ f.name }}
+                <button class="btn btn-link btn-sm p-0 ms-2" @click="downloadAdminReport(f.name)">Download</button>
+              </li>
+            </ul>
+            <p class="text-muted mb-0" v-else>No reports yet.</p>
           </div>
         </div>
         <button class="btn btn-outline-success btn-sm mt-3" @click="loadAdminData">Refresh</button>
