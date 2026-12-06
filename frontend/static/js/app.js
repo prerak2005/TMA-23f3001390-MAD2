@@ -78,6 +78,12 @@ createApp({
     const bookedCount = computed(
       () => myBookings.value.filter((b) => b.status === "Booked").length
     );
+    const activeBookings = computed(() =>
+      myBookings.value.filter((b) => b.status === "Booked")
+    );
+    const historyBookings = computed(() =>
+      myBookings.value.filter((b) => b.status === "Cancelled" || b.status === "Completed")
+    );
 
     const isLoggedIn = computed(() => Boolean(token.value));
 
@@ -636,6 +642,8 @@ createApp({
       trekFilters,
       profileForm,
       bookedCount,
+      activeBookings,
+      historyBookings,
       loadOpenTreks,
       loadUserDashboard,
       bookTrek,
@@ -1106,6 +1114,9 @@ createApp({
           <button class="nav-link" :class="{ active: userTab === 'bookings' }" @click="userTab = 'bookings'">My bookings</button>
         </li>
         <li class="nav-item">
+          <button class="nav-link" :class="{ active: userTab === 'history' }" @click="userTab = 'history'">History</button>
+        </li>
+        <li class="nav-item">
           <button class="nav-link" :class="{ active: userTab === 'profile' }" @click="userTab = 'profile'">Profile</button>
         </li>
       </ul>
@@ -1167,21 +1178,51 @@ createApp({
               </tr>
             </thead>
             <tbody>
-              <tr v-for="b in myBookings" :key="b.id">
+              <tr v-for="b in activeBookings" :key="b.id">
                 <td>{{ b.trek_name }}<div class="small text-muted">{{ b.trek_location }} · {{ b.difficulty }}</div></td>
                 <td>{{ b.trek_status }}</td>
-                <td>
-                  <span v-if="b.status === 'Booked'" class="badge text-bg-success">Booked</span>
-                  <span v-else-if="b.status === 'Cancelled'" class="badge text-bg-secondary">Cancelled</span>
-                  <span v-else class="badge text-bg-primary">{{ b.status }}</span>
-                </td>
+                <td><span class="badge text-bg-success">Booked</span></td>
                 <td>{{ b.booking_date }}</td>
                 <td>
-                  <button v-if="b.status === 'Booked'" class="btn btn-sm btn-outline-danger" @click="cancelMyBooking(b.id)">Cancel</button>
+                  <button class="btn btn-sm btn-outline-danger" @click="cancelMyBooking(b.id)">Cancel</button>
                 </td>
               </tr>
-              <tr v-if="!myBookings.length">
-                <td colspan="5" class="text-muted">No bookings yet.</td>
+              <tr v-if="!activeBookings.length">
+                <td colspan="5" class="text-muted">No active bookings.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div v-else-if="userTab === 'history'">
+        <div class="table-responsive">
+          <table class="table table-sm table-striped align-middle">
+            <thead>
+              <tr>
+                <th>Trek</th><th>Dates</th><th>Staff</th><th>Trek status</th><th>Booking</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="b in historyBookings" :key="b.id">
+                <td>
+                  {{ b.trek_name }}
+                  <div class="small text-muted">{{ b.trek_location }} · {{ b.difficulty }} · {{ b.duration_days }} days</div>
+                </td>
+                <td class="small">
+                  <div>Start: {{ b.start_date || '-' }}</div>
+                  <div>End: {{ b.end_date || '-' }}</div>
+                  <div>Booked on: {{ b.booking_date }}</div>
+                </td>
+                <td>{{ b.assigned_staff_name || '-' }}</td>
+                <td>{{ b.trek_status }}</td>
+                <td>
+                  <span v-if="b.status === 'Cancelled'" class="badge text-bg-secondary">Cancelled</span>
+                  <span v-else class="badge text-bg-primary">{{ b.status }}</span>
+                </td>
+              </tr>
+              <tr v-if="!historyBookings.length">
+                <td colspan="5" class="text-muted">No completed or cancelled treks yet.</td>
               </tr>
             </tbody>
           </table>

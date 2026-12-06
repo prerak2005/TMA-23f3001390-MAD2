@@ -120,6 +120,7 @@ def get_open_trek(trek_id):
 
 def booking_to_dict(booking):
     trek = booking.trek
+    staff = trek.assigned_staff if trek else None
     return {
         "id": booking.id,
         "trek_id": booking.trek_id,
@@ -128,6 +129,9 @@ def booking_to_dict(booking):
         "trek_status": trek.status if trek else None,
         "difficulty": trek.difficulty if trek else None,
         "duration_days": trek.duration_days if trek else None,
+        "start_date": trek.start_date.isoformat() if trek and trek.start_date else None,
+        "end_date": trek.end_date.isoformat() if trek and trek.end_date else None,
+        "assigned_staff_name": staff.name if staff else None,
         "booking_date": booking.booking_date.isoformat() if booking.booking_date else None,
         "status": booking.status,
         "payment_status": booking.payment_status,
