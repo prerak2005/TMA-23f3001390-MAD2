@@ -52,6 +52,7 @@ createApp({
     const trekSearch = ref("");
     const staffSearch = ref("");
     const userSearch = ref("");
+    const bookingFilters = ref({ status: "", q: "" });
     const trekForm = ref(emptyTrekForm());
     const staffForm = ref({
       name: "",
@@ -209,6 +210,24 @@ createApp({
       localStorage.setItem(NAME_KEY, body.name);
     }
 
+    function adminBookingsQuery() {
+      const params = new URLSearchParams();
+      if (bookingFilters.value.status) params.set("status", bookingFilters.value.status);
+      if (bookingFilters.value.q) params.set("q", bookingFilters.value.q);
+      const qs = params.toString();
+      return qs ? "?" + qs : "";
+    }
+
+    async function loadAdminBookings() {
+      adminError.value = "";
+      const b = await api("/api/admin/bookings" + adminBookingsQuery());
+      if (!b.res.ok) {
+        adminError.value = (b.body && b.body.error) || "Failed to load bookings";
+        return;
+      }
+      bookings.value = b.body;
+    }
+
     async function loadAdminData() {
       adminError.value = "";
       const [s, t, st, u, b] = await Promise.all([
@@ -216,7 +235,7 @@ createApp({
         api("/api/admin/treks" + (trekSearch.value ? "?q=" + encodeURIComponent(trekSearch.value) : "")),
         api("/api/admin/staff" + (staffSearch.value ? "?q=" + encodeURIComponent(staffSearch.value) : "")),
         api("/api/admin/users" + (userSearch.value ? "?q=" + encodeURIComponent(userSearch.value) : "")),
-        api("/api/admin/bookings"),
+        api("/api/admin/bookings" + adminBookingsQuery()),
       ]);
       if (!s.res.ok || !t.res.ok || !st.res.ok || !u.res.ok || !b.res.ok) {
         adminError.value = "Failed to load admin data";
@@ -613,9 +632,11 @@ createApp({
       trekSearch,
       staffSearch,
       userSearch,
+      bookingFilters,
       trekForm,
       staffForm,
       loadAdminData,
+      loadAdminBookings,
       editTrek,
       resetTrekForm,
       saveTrek,
@@ -980,6 +1001,22 @@ createApp({
       </div>
 
       <div v-else-if="adminTab === 'bookings'">
+        <div class="row g-2 mb-3">
+          <div class="col-md-3">
+            <select v-model="bookingFilters.status" class="form-select">
+              <option value="">All statuses</option>
+              <option>Booked</option>
+              <option>Cancelled</option>
+              <option>Completed</option>
+            </select>
+          </div>
+          <div class="col-md-7">
+            <input v-model="bookingFilters.q" class="form-control" placeholder="Search user name, email, or trek name">
+          </div>
+          <div class="col-md-2">
+            <button class="btn btn-success w-100" @click="loadAdminBookings">Filter</button>
+          </div>
+        </div>
         <div class="table-responsive">
           <table class="table table-sm table-striped align-middle">
             <thead>
@@ -997,7 +1034,7 @@ createApp({
                 <td>{{ b.booking_date }}</td>
               </tr>
               <tr v-if="!bookings.length">
-                <td colspan="6" class="text-muted">No bookings yet.</td>
+                <td colspan="6" class="text-muted">No bookings match these filters.</td>
               </tr>
             </tbody>
           </table>

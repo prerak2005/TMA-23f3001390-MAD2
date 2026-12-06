@@ -404,5 +404,27 @@ def update_user(user_id):
 @admin_bp.get("/bookings")
 @role_required("admin")
 def list_bookings():
-    bookings = Booking.query.order_by(Booking.id.desc()).all()
+    status = (request.args.get("status") or "").strip()
+    q = (request.args.get("q") or "").strip()
+    trek_id = (request.args.get("trek_id") or "").strip()
+
+    query = Booking.query.join(User, Booking.user_id == User.id).join(Trek, Booking.trek_id == Trek.id)
+
+    if status:
+        if status not in ("Booked", "Cancelled", "Completed"):
+            return jsonify({"error": "invalid booking status"}), 400
+        query = query.filter(Booking.status == status)
+
+    if trek_id:
+        if not trek_id.isdigit():
+            return jsonify({"error": "trek_id must be an integer"}), 400
+        query = query.filter(Booking.trek_id == int(trek_id))
+
+    if q:
+        like = f"%{q}%"
+        query = query.filter(
+            or_(User.name.ilike(like), User.email.ilike(like), Trek.name.ilike(like))
+        )
+
+    bookings = query.order_by(Booking.id.desc()).all()
     return jsonify([booking_to_dict(b) for b in bookings]), 200
