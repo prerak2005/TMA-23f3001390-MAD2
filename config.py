@@ -10,3 +10,19 @@ class Config:
     ADMIN_EMAIL = "admin@tma.local"
     ADMIN_PASSWORD = "Admin@123"
     ADMIN_NAME = "System Admin"
+
+    # Use 127.0.0.1 (not localhost) so Windows prefers IPv4 over ::1
+    CELERY_BROKER_URL = os.environ.get("CELERY_BROKER_URL", "redis://127.0.0.1:6379/0")
+    CELERY_RESULT_BACKEND = os.environ.get(
+        "CELERY_RESULT_BACKEND", "redis://127.0.0.1:6379/0"
+    )
+    # Set CELERY_TASK_ALWAYS_EAGER=1 to run tasks in-process (no worker needed)
+    CELERY_TASK_ALWAYS_EAGER = os.environ.get("CELERY_TASK_ALWAYS_EAGER", "").lower() in (
+        "1",
+        "true",
+        "yes",
+    )
+    REMINDER_DAYS_AHEAD = int(os.environ.get("REMINDER_DAYS_AHEAD", "1"))
+    WEBHOOK_URL = os.environ.get("WEBHOOK_URL", "")
+
+

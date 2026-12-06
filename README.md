@@ -13,7 +13,8 @@ Flask + SQLite backend for managing treks, staff, and trekker bookings.
 | 4 — Staff dashboard and trek ops | Done |
 | 5 — User dashboard and booking | Done |
 | 6 — Booking history and status tracking | Done |
-| 7+ | Not started |
+| 7 — Backend jobs (Celery + Redis) | In progress |
+| 8+ | Not started |
 
 ## Setup
 
@@ -27,6 +28,37 @@ python run.py
 Open `http://127.0.0.1:5000/`.
 
 SQLite file is created at `instance/tma.db`. Tables and the Admin user are created automatically on startup.
+
+### Celery + Redis (Milestone 7)
+
+Start Redis (WSL example):
+
+```powershell
+wsl -u root -e bash -lc "service redis-server start && redis-cli ping"
+```
+
+Or Docker: `docker run -d --name tma-redis -p 6379:6379 redis:7`
+
+In separate terminals (venv activated):
+
+```powershell
+# Worker (solo pool is needed on Windows)
+celery -A app.celery_app.celery worker -l info --pool=solo
+
+# Beat (schedules — used from M7-2 onward)
+celery -A app.celery_app.celery beat -l info
+
+# Flask app
+python run.py
+```
+
+Optional env: `CELERY_BROKER_URL`, `CELERY_RESULT_BACKEND`, `CELERY_TASK_ALWAYS_EAGER=1` (run tasks in-process without a worker), `REMINDER_DAYS_AHEAD`, `WEBHOOK_URL`.
+
+Quick ping test (Redis + worker running):
+
+```powershell
+.\venv\Scripts\python.exe -c "from app.tasks import ping; print(ping.delay().get(timeout=10))"
+```
 
 ### Default Admin (login only — no registration)
 

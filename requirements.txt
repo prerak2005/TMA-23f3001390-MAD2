@@ -1,3 +1,7 @@
 Flask
 Flask-SQLAlchemy
 Flask-JWT-Extended
+celery
+redis
+reportlab
+packaging

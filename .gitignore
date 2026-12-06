@@ -8,3 +8,6 @@ instance/
 .DS_Store
 .idea/
 .vscode/
+.tools/
+celerybeat-schedule*
+
