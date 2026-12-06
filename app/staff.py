@@ -97,6 +97,11 @@ def update_staff_trek(trek_id):
                 "error": "status must be Open, Closed, Ongoing, or Completed"
             }), 400
         trek.status = status
+        # Completing a trek closes remaining Booked participants (no slot restore)
+        if status == "Completed":
+            Booking.query.filter_by(trek_id=trek.id, status="Booked").update(
+                {"status": "Completed"}
+            )
 
     db.session.commit()
     return jsonify(trek_summary(trek)), 200
@@ -144,6 +149,11 @@ def update_participant(trek_id, booking_id):
     if status not in BOOKING_ALLOWED_STATUS:
         return jsonify({"error": "status must be Booked, Cancelled, or Completed"}), 400
 
+    previous = booking.status
     booking.status = status
+    # Staff cancel of a Booked seat restores one slot (same as user cancel)
+    if previous == "Booked" and status == "Cancelled":
+        trek.available_slots += 1
+
     db.session.commit()
     return jsonify(participant_to_dict(booking)), 200
