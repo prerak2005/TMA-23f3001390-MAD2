@@ -10,6 +10,8 @@ celery = Celery(
 
 
 def init_celery(app):
+    from celery.schedules import crontab
+
     celery.conf.update(
         broker_url=app.config.get("CELERY_BROKER_URL", Config.CELERY_BROKER_URL),
         result_backend=app.config.get(
@@ -25,6 +27,16 @@ def init_celery(app):
         broker_connection_retry_on_startup=True,
         redis_socket_connect_timeout=5,
         redis_socket_timeout=5,
+        beat_schedule={
+            "daily-trek-reminders": {
+                "task": "app.tasks.send_daily_trek_reminders",
+                "schedule": crontab(hour=9, minute=0),
+            },
+            "monthly-admin-report": {
+                "task": "app.tasks.generate_monthly_admin_report",
+                "schedule": crontab(day_of_month=1, hour=8, minute=0),
+            },
+        },
     )
 
     class ContextTask(celery.Task):

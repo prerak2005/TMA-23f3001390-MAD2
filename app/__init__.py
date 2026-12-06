@@ -28,6 +28,7 @@ def create_app(config_class=Config):
 
     from app.admin import admin_bp
     from app.auth import auth_bp
+    from app.jobs import jobs_bp
     from app.staff import staff_bp
     from app.user import user_bp
 
@@ -35,6 +36,7 @@ def create_app(config_class=Config):
     app.register_blueprint(admin_bp)
     app.register_blueprint(staff_bp)
     app.register_blueprint(user_bp)
+    app.register_blueprint(jobs_bp)
 
     @app.route("/")
     def index():
