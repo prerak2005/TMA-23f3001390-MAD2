@@ -14,7 +14,8 @@ Flask + SQLite backend for managing treks, staff, and trekker bookings.
 | 5 — User dashboard and booking | Done |
 | 6 — Booking history and status tracking | Done |
 | 7 — Backend jobs (Celery + Redis) | Done |
-| 8+ | Not started |
+| 8 — API performance and Redis cache | Done |
+| 9+ | Not started |
 
 ## Setup
 
@@ -75,6 +76,61 @@ Quick ping test (Redis + worker running):
 | Password | `Staff@123` |
 
 Also seeds an assigned Open trek and a demo trekker booking (`demo.trekker@test.com` / `Trek@123`) so staff can see registered counts.
+
+## Milestone 8 — API Performance and Redis Caching
+
+Cache-aside JSON for frequent GET APIs. Redis **DB 1** (`CACHE_REDIS_URL`, default `redis://127.0.0.1:6379/1`). Celery stays on DB 0.
+
+If Windows cannot reach WSL Redis on `127.0.0.1`, the cache helper retries the WSL VM IP. You can also set:
+
+```powershell
+$wslip = (wsl -e hostname -I).Trim().Split(' ')[0]
+$env:CACHE_REDIS_URL = "redis://${wslip}:6379/1"
+```
+
+Response header `X-Cache`: `HIT`, `MISS`, or `BYPASS` (Redis down → API still works from SQLite).
+
+### Cached endpoints
+
+- User: `GET /api/user/treks`, `/treks/<id>`, `/bookings`
+- Admin: `GET /api/admin/stats`, `/treks`, `/treks/<id>`, `/staff`, `/users`, `/bookings`, `/reports`
+- Staff: `GET /api/staff/dashboard`
+
+Auth still runs first. Writes (book/cancel/trek CRUD/staff ops/register/profile) delete related prefixes.
+
+### TTL
+
+| Group | TTL |
+|-------|-----|
+| Trek listings | 60s |
+| Admin lists/stats, staff dashboard, user bookings | 30s |
+| Admin reports list | 15s |
+
+TTL is a safety net; writes invalidate immediately.
+
+### Cache check (PowerShell)
+
+```powershell
+$login = Invoke-RestMethod -Method POST -Uri http://127.0.0.1:5000/api/auth/login `
+  -ContentType "application/json" `
+  -Body '{"email":"demo.trekker@test.com","password":"Trek@123"}'
+$h = @{ Authorization = "Bearer $($login.access_token)" }
+
+$r1 = Invoke-WebRequest -Uri http://127.0.0.1:5000/api/user/treks -Headers $h
+$r2 = Invoke-WebRequest -Uri http://127.0.0.1:5000/api/user/treks -Headers $h
+$r1.Headers['X-Cache']   # MISS
+$r2.Headers['X-Cache']   # HIT
+```
+
+Optional env: `CACHE_REDIS_URL`, `CACHE_TTL_TREKS`, `CACHE_TTL_LISTS`, `CACHE_TTL_REPORTS`.
+
+### Manual checklist
+
+- [ ] Redis on 6379; cache uses DB 1
+- [ ] Second identical GET is HIT within TTL
+- [ ] Book/cancel makes trek list MISS and shows updated slots
+- [ ] Redis stopped → `X-Cache: BYPASS` and APIs still return 200
+- [ ] Celery broker keys on DB 0 still work
 
 ## Milestone 7 — Backend Jobs (Celery + Redis)
 
