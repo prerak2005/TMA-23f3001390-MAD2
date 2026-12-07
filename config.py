@@ -25,4 +25,11 @@ class Config:
     REMINDER_DAYS_AHEAD = int(os.environ.get("REMINDER_DAYS_AHEAD", "1"))
     WEBHOOK_URL = os.environ.get("WEBHOOK_URL", "")
 
+    # API cache on Redis DB 1 (Celery stays on DB 0)
+    CACHE_REDIS_URL = os.environ.get("CACHE_REDIS_URL", "redis://127.0.0.1:6379/1")
+    CACHE_TTL_TREKS = int(os.environ.get("CACHE_TTL_TREKS", "60"))
+    CACHE_TTL_LISTS = int(os.environ.get("CACHE_TTL_LISTS", "30"))
+    CACHE_TTL_REPORTS = int(os.environ.get("CACHE_TTL_REPORTS", "15"))
+
+
 

@@ -23,6 +23,10 @@ def create_app(config_class=Config):
     db.init_app(app)
     jwt.init_app(app)
 
+    from app.cache import init_cache
+
+    init_cache(app)
+
     # Import models so create_all() knows about every table
     from app import models  # noqa: F401
 
