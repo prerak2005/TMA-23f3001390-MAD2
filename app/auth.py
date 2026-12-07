@@ -2,6 +2,7 @@ from flask import Blueprint, jsonify, request
 from flask_jwt_extended import create_access_token, get_jwt_identity, jwt_required
 
 from app import db
+from app.cache import invalidate_prefixes
 from app.models import User
 
 auth_bp = Blueprint("auth", __name__, url_prefix="/api/auth")
@@ -24,6 +25,7 @@ def register():
     user.set_password(password)
     db.session.add(user)
     db.session.commit()
+    invalidate_prefixes("admin:users", "admin:stats")
 
     return jsonify({
         "id": user.id,

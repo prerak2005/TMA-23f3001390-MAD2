@@ -3,7 +3,7 @@ from flask_jwt_extended import get_jwt_identity
 from sqlalchemy import or_
 
 from app import db
-from app.cache import cached_json, invalidate_trek_related, ttl_from_config
+from app.cache import cached_json, invalidate_prefixes, invalidate_trek_related, ttl_from_config
 from app.decorators import role_required
 from app.models import Booking, Trek, User
 
@@ -61,6 +61,7 @@ def update_profile():
         user.set_password(password)
 
     db.session.commit()
+    invalidate_prefixes("admin:users", "admin:bookings", "user:bookings")
     return jsonify(profile_to_dict(user)), 200
 
 
@@ -193,7 +194,13 @@ def list_my_bookings():
         query = query.filter_by(status=status)
 
     bookings = query.order_by(Booking.id.desc()).all()
-    return jsonify([booking_to_dict(b) for b in bookings]), 200
+    payload = [booking_to_dict(b) for b in bookings]
+    return cached_json(
+        "user:bookings",
+        payload,
+        ttl_from_config("CACHE_TTL_LISTS", 30),
+        user_id=user.id,
+    )
 
 
 @user_bp.patch("/bookings/<int:booking_id>/cancel")

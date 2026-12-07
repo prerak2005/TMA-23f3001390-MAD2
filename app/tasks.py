@@ -211,6 +211,10 @@ def generate_monthly_admin_report(year=None, month=None):
         extra={"html": html_path, "pdf": pdf_path},
     )
 
+    from app.cache import invalidate_prefixes
+
+    invalidate_prefixes("admin:reports")
+
     return {
         "ok": True,
         "stats": stats,

@@ -4,7 +4,7 @@ from flask import Blueprint, jsonify, request
 from sqlalchemy import func, or_
 
 from app import db
-from app.cache import cached_json, invalidate_trek_related, ttl_from_config
+from app.cache import cached_json, invalidate_prefixes, invalidate_trek_related, ttl_from_config
 from app.decorators import role_required
 from app.models import Booking, StaffProfile, Trek, User
 
@@ -124,13 +124,14 @@ def admin_stats():
     )
     treks_by_status = {status: count for status, count in status_rows}
 
-    return jsonify({
+    payload = {
         "total_treks": total_treks,
         "total_users": total_users,
         "total_staff": total_staff,
         "total_bookings": total_bookings,
         "treks_by_status": treks_by_status,
-    }), 200
+    }
+    return cached_json("admin:stats", payload, ttl_from_config("CACHE_TTL_LISTS", 30))
 
 
 @admin_bp.get("/treks")
@@ -242,7 +243,8 @@ def list_staff():
             filters.append(User.id == int(q))
         query = query.filter(or_(*filters))
     staff_users = query.order_by(User.id.desc()).all()
-    return jsonify([staff_to_dict(u) for u in staff_users]), 200
+    payload = [staff_to_dict(u) for u in staff_users]
+    return cached_json("admin:staff", payload, ttl_from_config("CACHE_TTL_LISTS", 30))
 
 
 @admin_bp.post("/staff")
@@ -268,6 +270,7 @@ def create_staff():
     profile = StaffProfile(user_id=user.id, contact_details=contact_details, status="active")
     db.session.add(profile)
     db.session.commit()
+    invalidate_prefixes("admin:staff", "admin:users", "admin:stats")
     return jsonify(staff_to_dict(user)), 201
 
 
@@ -307,6 +310,14 @@ def update_staff(user_id):
         profile.status = "active" if user.is_active else "inactive"
 
     db.session.commit()
+    invalidate_prefixes(
+        "admin:staff",
+        "admin:users",
+        "admin:treks",
+        "admin:bookings",
+        "user:bookings",
+        "staff:dashboard",
+    )
     return jsonify(staff_to_dict(user)), 200
 
 
@@ -383,7 +394,8 @@ def list_users():
             filters.append(User.id == int(q))
         query = query.filter(or_(*filters))
     users = query.order_by(User.id.desc()).all()
-    return jsonify([user_to_dict(u) for u in users]), 200
+    payload = [user_to_dict(u) for u in users]
+    return cached_json("admin:users", payload, ttl_from_config("CACHE_TTL_LISTS", 30))
 
 
 @admin_bp.patch("/users/<int:user_id>")
@@ -409,6 +421,7 @@ def update_user(user_id):
         user.phone = (data.get("phone") or "").strip() or None
 
     db.session.commit()
+    invalidate_prefixes("admin:users", "admin:staff", "admin:bookings", "user:bookings")
     return jsonify(user_to_dict(user)), 200
 
 
@@ -438,4 +451,5 @@ def list_bookings():
         )
 
     bookings = query.order_by(Booking.id.desc()).all()
-    return jsonify([booking_to_dict(b) for b in bookings]), 200
+    payload = [booking_to_dict(b) for b in bookings]
+    return cached_json("admin:bookings", payload, ttl_from_config("CACHE_TTL_LISTS", 30))

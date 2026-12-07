@@ -2,7 +2,7 @@ from flask import Blueprint, jsonify, request
 from flask_jwt_extended import get_jwt_identity
 
 from app import db
-from app.cache import invalidate_trek_related
+from app.cache import cached_json, invalidate_trek_related, ttl_from_config
 from app.decorators import role_required
 from app.models import Booking, Trek
 
@@ -56,10 +56,16 @@ def staff_dashboard():
         .order_by(Trek.id.desc())
         .all()
     )
-    return jsonify({
+    payload = {
         "treks": [trek_summary(t) for t in treks],
         "total_assigned": len(treks),
-    }), 200
+    }
+    return cached_json(
+        "staff:dashboard",
+        payload,
+        ttl_from_config("CACHE_TTL_LISTS", 30),
+        user_id=staff_id,
+    )
 
 
 @staff_bp.get("/treks/<int:trek_id>")

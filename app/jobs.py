@@ -4,6 +4,7 @@ from flask import Blueprint, current_app, jsonify, send_file
 from flask_jwt_extended import get_jwt_identity
 
 from app import db
+from app.cache import cached_json, invalidate_prefixes, ttl_from_config
 from app.decorators import role_required
 from app.models import ExportJob, User
 
@@ -61,6 +62,7 @@ def trigger_monthly_report():
     if async_result.successful():
         payload["status"] = "completed"
         payload["result"] = async_result.get()
+        invalidate_prefixes("admin:reports")
     return jsonify(payload), 202
 
 
@@ -80,7 +82,7 @@ def list_reports():
                 "modified": os.path.getmtime(path),
             }
         )
-    return jsonify(files), 200
+    return cached_json("admin:reports", files, ttl_from_config("CACHE_TTL_REPORTS", 15))
 
 
 @jobs_bp.get("/admin/reports/<path:filename>")
