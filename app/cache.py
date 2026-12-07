@@ -142,3 +142,15 @@ def ttl_from_config(name, default):
         return int(current_app.config.get(name, default))
     except (TypeError, ValueError):
         return default
+
+
+def invalidate_trek_related():
+    invalidate_prefixes(
+        "user:treks",
+        "admin:treks",
+        "admin:stats",
+        "admin:bookings",
+        "staff:dashboard",
+        "user:bookings",
+    )
+

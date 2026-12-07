@@ -4,6 +4,7 @@ from flask import Blueprint, jsonify, request
 from sqlalchemy import func, or_
 
 from app import db
+from app.cache import cached_json, invalidate_trek_related, ttl_from_config
 from app.decorators import role_required
 from app.models import Booking, StaffProfile, Trek, User
 
@@ -143,7 +144,8 @@ def list_treks():
             filters.append(Trek.id == int(q))
         query = query.filter(or_(*filters))
     treks = query.order_by(Trek.id.desc()).all()
-    return jsonify([trek_to_dict(t) for t in treks]), 200
+    payload = [trek_to_dict(t) for t in treks]
+    return cached_json("admin:treks", payload, ttl_from_config("CACHE_TTL_TREKS", 60))
 
 
 @admin_bp.post("/treks")
@@ -163,6 +165,7 @@ def create_trek():
         return jsonify({"error": error}), 400
     db.session.add(trek)
     db.session.commit()
+    invalidate_trek_related()
     return jsonify(trek_to_dict(trek)), 201
 
 
@@ -172,7 +175,11 @@ def get_trek(trek_id):
     trek = Trek.query.get(trek_id)
     if not trek:
         return jsonify({"error": "trek not found"}), 404
-    return jsonify(trek_to_dict(trek)), 200
+    return cached_json(
+        "admin:treks:" + str(trek_id),
+        trek_to_dict(trek),
+        ttl_from_config("CACHE_TTL_TREKS", 60),
+    )
 
 
 @admin_bp.put("/treks/<int:trek_id>")
@@ -186,6 +193,7 @@ def update_trek(trek_id):
     if error:
         return jsonify({"error": error}), 400
     db.session.commit()
+    invalidate_trek_related()
     return jsonify(trek_to_dict(trek)), 200
 
 
@@ -204,6 +212,7 @@ def delete_trek(trek_id):
 
     db.session.delete(trek)
     db.session.commit()
+    invalidate_trek_related()
     return jsonify({"ok": True}), 200
 
 
@@ -316,6 +325,7 @@ def assign_staff_to_trek(trek_id):
     if staff_id is None:
         trek.assigned_staff_id = None
         db.session.commit()
+        invalidate_trek_related()
         return jsonify(trek_to_dict(trek)), 200
 
     try:
@@ -331,6 +341,7 @@ def assign_staff_to_trek(trek_id):
 
     trek.assigned_staff_id = staff.id
     db.session.commit()
+    invalidate_trek_related()
     return jsonify(trek_to_dict(trek)), 200
 
 

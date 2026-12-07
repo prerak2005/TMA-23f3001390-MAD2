@@ -3,6 +3,7 @@ from flask_jwt_extended import get_jwt_identity
 from sqlalchemy import or_
 
 from app import db
+from app.cache import cached_json, invalidate_trek_related, ttl_from_config
 from app.decorators import role_required
 from app.models import Booking, Trek, User
 
@@ -106,7 +107,8 @@ def list_open_treks():
         )
 
     treks = query.order_by(Trek.id.desc()).all()
-    return jsonify([open_trek_to_dict(t) for t in treks]), 200
+    payload = [open_trek_to_dict(t) for t in treks]
+    return cached_json("user:treks", payload, ttl_from_config("CACHE_TTL_TREKS", 60))
 
 
 @user_bp.get("/treks/<int:trek_id>")
@@ -115,7 +117,11 @@ def get_open_trek(trek_id):
     trek = Trek.query.get(trek_id)
     if not trek or trek.status != "Open":
         return jsonify({"error": "trek not found"}), 404
-    return jsonify(open_trek_to_dict(trek)), 200
+    return cached_json(
+        "user:treks:" + str(trek_id),
+        open_trek_to_dict(trek),
+        ttl_from_config("CACHE_TTL_TREKS", 60),
+    )
 
 
 def booking_to_dict(booking):
@@ -163,12 +169,14 @@ def book_trek(trek_id):
         existing.status = "Booked"
         trek.available_slots -= 1
         db.session.commit()
+        invalidate_trek_related()
         return jsonify(booking_to_dict(existing)), 200
 
     booking = Booking(user_id=user.id, trek_id=trek.id, status="Booked")
     trek.available_slots -= 1
     db.session.add(booking)
     db.session.commit()
+    invalidate_trek_related()
     return jsonify(booking_to_dict(booking)), 201
 
 
@@ -206,4 +214,5 @@ def cancel_booking(booking_id):
     if trek is not None:
         trek.available_slots += 1
     db.session.commit()
+    invalidate_trek_related()
     return jsonify(booking_to_dict(booking)), 200

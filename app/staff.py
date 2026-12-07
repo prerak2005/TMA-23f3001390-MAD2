@@ -2,6 +2,7 @@ from flask import Blueprint, jsonify, request
 from flask_jwt_extended import get_jwt_identity
 
 from app import db
+from app.cache import invalidate_trek_related
 from app.decorators import role_required
 from app.models import Booking, Trek
 
@@ -104,6 +105,7 @@ def update_staff_trek(trek_id):
             )
 
     db.session.commit()
+    invalidate_trek_related()
     return jsonify(trek_summary(trek)), 200
 
 
@@ -156,4 +158,5 @@ def update_participant(trek_id, booking_id):
         trek.available_slots += 1
 
     db.session.commit()
+    invalidate_trek_related()
     return jsonify(participant_to_dict(booking)), 200
