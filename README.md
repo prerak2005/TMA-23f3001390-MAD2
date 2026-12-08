@@ -2,14 +2,15 @@
 
 A web app for running trekking trips: admins set up treks and staff, guides manage assigned groups, and trekkers browse open treks, book seats, and track their history.
 
-The backend is Flask + SQLite with JWT auth. The frontend is a single-page Vue 3 app (CDN) with Bootstrap 5.
+The backend is Flask + SQLite with JWT auth. The frontend is a single-page Vue 3 app (CDN) with Bootstrap 5 (trail/forest theme), responsive layout, booking toasts, and Add to Home Screen (PWA).
 
 ## Tech stack
 
 - **Backend:** Flask, Flask-SQLAlchemy, Flask-JWT-Extended
-- **Frontend:** Vue 3 (CDN), Bootstrap 5
+- **Frontend:** Vue 3 (CDN), Bootstrap 5 CSS + JS, light `theme.css`
 - **Database:** SQLite (`instance/tma.db`)
 - **Jobs & cache:** Celery + Redis (background reminders/reports/exports, and API response caching)
+- **Tests:** pytest (`.\scripts\check.ps1` or `python -m pytest`)
 
 ## Requirements
 
@@ -68,6 +69,14 @@ python run.py
 Open [http://127.0.0.1:5000/](http://127.0.0.1:5000/).
 
 On first start the app creates `instance/tma.db` and seeds the demo accounts below.
+
+### 5. Run checks (optional)
+
+```powershell
+.\scripts\check.ps1
+```
+
+This runs pytest (auth, booking, export identity, role checks).
 
 ## Demo accounts
 
@@ -128,7 +137,7 @@ Admin can also trigger reminders and monthly reports from the API/UI when the wo
 
 ## Caching
 
-Frequent list/detail GET APIs are cached in Redis **DB 1** (Celery uses DB 0).
+Frequent list/detail GET APIs use **cache-aside** in Redis **DB 1** (Celery uses DB 0): a HIT returns before hitting SQLite.
 
 - Response header `X-Cache`: `HIT`, `MISS`, or `BYPASS`
 - If Redis is down, the API still serves from SQLite (`BYPASS`)
@@ -136,13 +145,22 @@ Frequent list/detail GET APIs are cached in Redis **DB 1** (Celery uses DB 0).
 
 Default TTLs: trek lists ~60s, dashboard lists ~30s, report list ~15s.
 
+## UI / PWA notes
+
+- Responsive Bootstrap nav (collapses on small screens)
+- Frontend + backend validation (email format, password ≥ 6, trek date order)
+- Booking confirm/cancel uses Bootstrap toasts
+- Installable via browser **Add to Home Screen** (`manifest.webmanifest` + service worker)
+
 ## Project layout
 
 ```
 run.py                 App entry point
 config.py              Settings and env defaults
 app/                   Flask blueprints, models, Celery tasks, cache helper
-frontend/              Vue SPA (templates + static/js)
+frontend/              Vue SPA (templates + static css/js/icons/PWA)
+tests/                 pytest suite
+scripts/check.ps1      Run pytest
 instance/              SQLite DB, reports, exports, notification log
 requirements.txt       Python dependencies
 ```

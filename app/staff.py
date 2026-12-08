@@ -1,8 +1,9 @@
 from flask import Blueprint, jsonify, request
 from flask_jwt_extended import get_jwt_identity
+from sqlalchemy.orm import joinedload
 
 from app import db
-from app.cache import cached_json, invalidate_trek_related, ttl_from_config
+from app.cache import cached_json, invalidate_trek_related, try_cached_response, ttl_from_config
 from app.decorators import role_required
 from app.models import Booking, Trek
 
@@ -51,6 +52,10 @@ def staff_ping():
 @role_required("staff")
 def staff_dashboard():
     staff_id = current_staff_id()
+    hit = try_cached_response("staff:dashboard", user_id=staff_id)
+    if hit:
+        return hit
+
     treks = (
         Trek.query.filter_by(assigned_staff_id=staff_id)
         .order_by(Trek.id.desc())
@@ -134,7 +139,8 @@ def list_participants(trek_id):
     if err:
         return err
     bookings = (
-        Booking.query.filter_by(trek_id=trek.id)
+        Booking.query.options(joinedload(Booking.user))
+        .filter_by(trek_id=trek.id)
         .order_by(Booking.id.desc())
         .all()
     )

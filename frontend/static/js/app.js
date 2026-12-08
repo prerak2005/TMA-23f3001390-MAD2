@@ -26,12 +26,57 @@ function emptyTrekForm() {
   };
 }
 
+function isValidEmail(email) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test((email || "").trim());
+}
+
+function statusBadgeClass(status) {
+  const map = {
+    Open: "text-bg-success",
+    Booked: "text-bg-success",
+    Approved: "badge-soft",
+    Pending: "text-bg-warning",
+    Closed: "text-bg-secondary",
+    Cancelled: "text-bg-secondary",
+    Ongoing: "text-bg-primary",
+    Completed: "text-bg-primary",
+  };
+  return map[status] || "text-bg-light";
+}
+
+function showToast(message, variant) {
+  const wrap = document.getElementById("tma-toast-wrap");
+  if (!wrap || !window.bootstrap) {
+    return;
+  }
+  const el = document.createElement("div");
+  el.className =
+    "toast align-items-center text-bg-" +
+    (variant || "success") +
+    " border-0 show";
+  el.setAttribute("role", "alert");
+  el.innerHTML =
+    '<div class="d-flex"><div class="toast-body"></div>' +
+    '<button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button></div>';
+  el.querySelector(".toast-body").textContent = message;
+  wrap.appendChild(el);
+  const toast = bootstrap.Toast.getOrCreateInstance(el, { delay: 3500 });
+  el.addEventListener("hidden.bs.toast", () => el.remove());
+  toast.show();
+}
+
 createApp({
   setup() {
     const page = ref("login");
     const error = ref("");
     const info = ref("");
     const loading = ref(false);
+    const adminLoading = ref(false);
+    const staffLoading = ref(false);
+    const userLoading = ref(false);
+    const saving = ref(false);
+    const busyBookId = ref(null);
+    const busyCancelId = ref(null);
 
     const token = ref(localStorage.getItem(TOKEN_KEY) || "");
     const role = ref(localStorage.getItem(ROLE_KEY) || "");
@@ -153,8 +198,16 @@ createApp({
     }
 
     async function doLogin() {
-      loading.value = true;
       error.value = "";
+      if (!isValidEmail(loginForm.value.email)) {
+        error.value = "Enter a valid email address";
+        return;
+      }
+      if (!loginForm.value.password) {
+        error.value = "Password is required";
+        return;
+      }
+      loading.value = true;
       const { res, body } = await api("/api/auth/login", {
         method: "POST",
         body: JSON.stringify(loginForm.value),
@@ -169,8 +222,20 @@ createApp({
     }
 
     async function doRegister() {
-      loading.value = true;
       error.value = "";
+      if (!(registerForm.value.name || "").trim()) {
+        error.value = "Name is required";
+        return;
+      }
+      if (!isValidEmail(registerForm.value.email)) {
+        error.value = "Enter a valid email address";
+        return;
+      }
+      if ((registerForm.value.password || "").length < 6) {
+        error.value = "Password must be at least 6 characters";
+        return;
+      }
+      loading.value = true;
       const { res, body } = await api("/api/auth/register", {
         method: "POST",
         body: JSON.stringify(registerForm.value),
@@ -277,6 +342,7 @@ createApp({
 
     async function loadAdminData() {
       adminError.value = "";
+      adminLoading.value = true;
       const [s, t, st, u, b] = await Promise.all([
         api("/api/admin/stats"),
         api("/api/admin/treks" + (trekSearch.value ? "?q=" + encodeURIComponent(trekSearch.value) : "")),
@@ -284,6 +350,7 @@ createApp({
         api("/api/admin/users" + (userSearch.value ? "?q=" + encodeURIComponent(userSearch.value) : "")),
         api("/api/admin/bookings" + adminBookingsQuery()),
       ]);
+      adminLoading.value = false;
       if (!s.res.ok || !t.res.ok || !st.res.ok || !u.res.ok || !b.res.ok) {
         adminError.value = "Failed to load admin data";
         return;
@@ -320,6 +387,18 @@ createApp({
     async function saveTrek() {
       adminError.value = "";
       adminInfo.value = "";
+      if (!(trekForm.value.name || "").trim() || !(trekForm.value.location || "").trim()) {
+        adminError.value = "Name and location are required";
+        return;
+      }
+      if (
+        trekForm.value.start_date &&
+        trekForm.value.end_date &&
+        trekForm.value.end_date < trekForm.value.start_date
+      ) {
+        adminError.value = "End date must be on or after start date";
+        return;
+      }
       const payload = Object.assign({}, trekForm.value);
       const id = payload.id;
       delete payload.id;
@@ -327,6 +406,7 @@ createApp({
       if (!payload.start_date) payload.start_date = null;
       if (!payload.end_date) payload.end_date = null;
 
+      saving.value = true;
       let result;
       if (id) {
         result = await api("/api/admin/treks/" + id, {
@@ -340,6 +420,7 @@ createApp({
         });
       }
       if (!result.res.ok) {
+        saving.value = false;
         adminError.value = (result.body && result.body.error) || "Save trek failed";
         return;
       }
@@ -352,6 +433,7 @@ createApp({
         method: "PATCH",
         body: JSON.stringify(assignBody),
       });
+      saving.value = false;
       if (!assign.res.ok) {
         adminError.value = (assign.body && assign.body.error) || "Assign staff failed";
         await loadAdminData();
@@ -379,10 +461,24 @@ createApp({
     async function createStaff() {
       adminError.value = "";
       adminInfo.value = "";
+      if (!(staffForm.value.name || "").trim()) {
+        adminError.value = "Name is required";
+        return;
+      }
+      if (!isValidEmail(staffForm.value.email)) {
+        adminError.value = "Enter a valid email address";
+        return;
+      }
+      if ((staffForm.value.password || "").length < 6) {
+        adminError.value = "Password must be at least 6 characters";
+        return;
+      }
+      saving.value = true;
       const { res, body } = await api("/api/admin/staff", {
         method: "POST",
         body: JSON.stringify(staffForm.value),
       });
+      saving.value = false;
       if (!res.ok) {
         adminError.value = (body && body.error) || "Create staff failed";
         return;
@@ -395,6 +491,17 @@ createApp({
     async function patchStaff(userId, patch) {
       adminError.value = "";
       adminInfo.value = "";
+      if ("is_blacklisted" in patch) {
+        const msg = patch.is_blacklisted
+          ? "Blacklist this staff member?"
+          : "Remove blacklist from this staff member?";
+        if (!confirm(msg)) return;
+      } else if ("is_active" in patch) {
+        const msg = patch.is_active
+          ? "Activate this staff member?"
+          : "Deactivate this staff member?";
+        if (!confirm(msg)) return;
+      }
       const { res, body } = await api("/api/admin/staff/" + userId, {
         method: "PATCH",
         body: JSON.stringify(patch),
@@ -410,6 +517,15 @@ createApp({
     async function patchUser(userId, patch) {
       adminError.value = "";
       adminInfo.value = "";
+      if ("is_blacklisted" in patch) {
+        const msg = patch.is_blacklisted
+          ? "Blacklist this user?"
+          : "Remove blacklist from this user?";
+        if (!confirm(msg)) return;
+      } else if ("is_active" in patch) {
+        const msg = patch.is_active ? "Activate this user?" : "Deactivate this user?";
+        if (!confirm(msg)) return;
+      }
       const { res, body } = await api("/api/admin/users/" + userId, {
         method: "PATCH",
         body: JSON.stringify(patch),
@@ -424,7 +540,9 @@ createApp({
 
     async function loadStaffDashboard() {
       staffError.value = "";
+      staffLoading.value = true;
       const { res, body } = await api("/api/staff/dashboard");
+      staffLoading.value = false;
       if (!res.ok) {
         staffError.value = (body && body.error) || "Failed to load staff dashboard";
         return;
@@ -517,7 +635,9 @@ createApp({
 
     async function loadOpenTreks() {
       userError.value = "";
+      userLoading.value = true;
       const { res, body } = await api("/api/user/treks" + trekQueryString());
+      userLoading.value = false;
       if (!res.ok) {
         userError.value = (body && body.error) || "Failed to load treks";
         return;
@@ -598,12 +718,17 @@ createApp({
     async function bookTrek(trekId) {
       userError.value = "";
       userInfo.value = "";
+      busyBookId.value = trekId;
       const { res, body } = await api("/api/user/treks/" + trekId + "/book", { method: "POST" });
+      busyBookId.value = null;
       if (!res.ok) {
         userError.value = (body && body.error) || "Booking failed";
+        showToast(userError.value, "danger");
         return;
       }
-      userInfo.value = "Booked: " + (body.trek_name || "trek");
+      const msg = "Booked: " + (body.trek_name || "trek");
+      userInfo.value = msg;
+      showToast(msg, "success");
       await loadUserDashboard();
       userTab.value = "bookings";
     }
@@ -612,20 +737,32 @@ createApp({
       userError.value = "";
       userInfo.value = "";
       if (!confirm("Cancel this booking?")) return;
+      busyCancelId.value = bookingId;
       const { res, body } = await api("/api/user/bookings/" + bookingId + "/cancel", {
         method: "PATCH",
       });
+      busyCancelId.value = null;
       if (!res.ok) {
         userError.value = (body && body.error) || "Cancel failed";
+        showToast(userError.value, "danger");
         return;
       }
       userInfo.value = "Booking cancelled";
+      showToast("Booking cancelled", "secondary");
       await loadUserDashboard();
     }
 
     async function saveUserProfile() {
       userError.value = "";
       userInfo.value = "";
+      if (!(profileForm.value.name || "").trim()) {
+        userError.value = "Name is required";
+        return;
+      }
+      if (profileForm.value.password && profileForm.value.password.length < 6) {
+        userError.value = "Password must be at least 6 characters";
+        return;
+      }
       const payload = {
         name: profileForm.value.name,
         phone: profileForm.value.phone,
@@ -633,10 +770,12 @@ createApp({
       if (profileForm.value.password) {
         payload.password = profileForm.value.password;
       }
+      saving.value = true;
       const { res, body } = await api("/api/user/profile", {
         method: "PATCH",
         body: JSON.stringify(payload),
       });
+      saving.value = false;
       if (!res.ok) {
         userError.value = (body && body.error) || "Profile update failed";
         return;
@@ -668,11 +807,8 @@ createApp({
       }
       if (hash === "admin" || hash === "staff" || hash === "user") {
         if (!guardPage(hash)) return;
+        // watch(page) loads dashboards once — avoid double-fetch here
         page.value = hash;
-        loadMe();
-        if (hash === "admin") loadAdminData();
-        if (hash === "staff") loadStaffDashboard();
-        if (hash === "user") loadUserDashboard();
         return;
       }
       go(token.value ? roleHome(role.value) : "login");
@@ -681,6 +817,9 @@ createApp({
     onMounted(() => {
       applyHash();
       window.addEventListener("hashchange", applyHash);
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.register("/static/sw.js").catch(() => {});
+      }
     });
 
     watch(page, (p) => {
@@ -704,6 +843,12 @@ createApp({
       error,
       info,
       loading,
+      adminLoading,
+      staffLoading,
+      userLoading,
+      saving,
+      busyBookId,
+      busyCancelId,
       token,
       role,
       name,
@@ -715,6 +860,7 @@ createApp({
       logout,
       doLogin,
       doRegister,
+      statusBadgeClass,
       adminTab,
       adminError,
       adminInfo,
@@ -774,15 +920,31 @@ createApp({
     };
   },
   template: `
-    <nav class="navbar navbar-expand navbar-dark bg-success">
+    <nav class="navbar navbar-expand-md navbar-dark bg-success">
       <div class="container">
         <span class="navbar-brand mb-0 h1">TMA</span>
-        <div v-if="isLoggedIn" class="d-flex align-items-center gap-3 text-white">
-          <span class="small">{{ name }} ({{ role }})</span>
-          <button class="btn btn-sm btn-outline-light" @click="logout">Logout</button>
+        <button
+          v-if="isLoggedIn"
+          class="navbar-toggler"
+          type="button"
+          data-bs-toggle="collapse"
+          data-bs-target="#tmaNav"
+          aria-controls="tmaNav"
+          aria-expanded="false"
+          aria-label="Toggle navigation"
+        >
+          <span class="navbar-toggler-icon"></span>
+        </button>
+        <div class="collapse navbar-collapse" id="tmaNav">
+          <div v-if="isLoggedIn" class="ms-auto d-flex flex-column flex-md-row align-items-md-center gap-2 py-2 py-md-0 text-white">
+            <span class="small">{{ name }} ({{ role }})</span>
+            <button class="btn btn-sm btn-outline-light" @click="logout">Logout</button>
+          </div>
         </div>
       </div>
     </nav>
+
+    <div id="tma-toast-wrap" class="toast-container position-fixed top-0 end-0 p-3 tma-toast-wrap"></div>
 
     <div v-if="page === 'login'" class="container py-5">
       <div class="row justify-content-center">
@@ -793,14 +955,14 @@ createApp({
               <p class="text-muted mb-4">Sign in to manage or book treks.</p>
               <div v-if="error" class="alert alert-danger py-2">{{ error }}</div>
               <div v-if="info" class="alert alert-success py-2">{{ info }}</div>
-              <form @submit.prevent="doLogin">
+              <form @submit.prevent="doLogin" novalidate>
                 <div class="mb-3">
                   <label class="form-label">Email</label>
-                  <input v-model="loginForm.email" type="email" class="form-control" required>
+                  <input v-model="loginForm.email" type="email" class="form-control" required autocomplete="username">
                 </div>
                 <div class="mb-3">
                   <label class="form-label">Password</label>
-                  <input v-model="loginForm.password" type="password" class="form-control" required>
+                  <input v-model="loginForm.password" type="password" class="form-control" required minlength="1" autocomplete="current-password">
                 </div>
                 <button class="btn btn-success w-100" :disabled="loading">
                   {{ loading ? 'Signing in...' : 'Login' }}
@@ -824,18 +986,19 @@ createApp({
               <h1 class="h3 text-success mb-1">TMA</h1>
               <p class="text-muted mb-4">Create a trekker account.</p>
               <div v-if="error" class="alert alert-danger py-2">{{ error }}</div>
-              <form @submit.prevent="doRegister">
+              <form @submit.prevent="doRegister" novalidate>
                 <div class="mb-3">
                   <label class="form-label">Name</label>
                   <input v-model="registerForm.name" class="form-control" required>
                 </div>
                 <div class="mb-3">
                   <label class="form-label">Email</label>
-                  <input v-model="registerForm.email" type="email" class="form-control" required>
+                  <input v-model="registerForm.email" type="email" class="form-control" required autocomplete="username">
                 </div>
                 <div class="mb-3">
                   <label class="form-label">Password</label>
-                  <input v-model="registerForm.password" type="password" class="form-control" required>
+                  <input v-model="registerForm.password" type="password" class="form-control" required minlength="6" autocomplete="new-password">
+                  <div class="form-text">At least 6 characters.</div>
                 </div>
                 <button class="btn btn-success w-100" :disabled="loading">
                   {{ loading ? 'Creating...' : 'Register' }}
@@ -856,8 +1019,9 @@ createApp({
       <p v-if="me" class="text-muted">Signed in as <strong>{{ me.name }}</strong> &lt;{{ me.email }}&gt;</p>
       <div v-if="adminError" class="alert alert-danger py-2">{{ adminError }}</div>
       <div v-if="adminInfo" class="alert alert-success py-2">{{ adminInfo }}</div>
+      <p v-if="adminLoading" class="text-muted">Loading admin data...</p>
 
-      <ul class="nav nav-tabs mb-3">
+      <ul class="nav nav-tabs nav-tabs-scroll mb-3">
         <li class="nav-item">
           <button class="nav-link" :class="{ active: adminTab === 'overview' }" @click="adminTab = 'overview'">Overview</button>
         </li>
@@ -877,24 +1041,29 @@ createApp({
 
       <div v-if="adminTab === 'overview'">
         <div class="row g-3" v-if="stats">
-          <div class="col-md-3">
+          <div class="col-6 col-md-3">
             <div class="card text-center"><div class="card-body"><div class="display-6">{{ stats.total_treks }}</div><div>Treks</div></div></div>
           </div>
-          <div class="col-md-3">
+          <div class="col-6 col-md-3">
             <div class="card text-center"><div class="card-body"><div class="display-6">{{ stats.total_users }}</div><div>Users</div></div></div>
           </div>
-          <div class="col-md-3">
+          <div class="col-6 col-md-3">
             <div class="card text-center"><div class="card-body"><div class="display-6">{{ stats.total_staff }}</div><div>Staff</div></div></div>
           </div>
-          <div class="col-md-3">
+          <div class="col-6 col-md-3">
             <div class="card text-center"><div class="card-body"><div class="display-6">{{ stats.total_bookings }}</div><div>Bookings</div></div></div>
           </div>
         </div>
+        <p v-else-if="adminLoading" class="text-muted">Loading overview...</p>
+        <p v-else class="text-muted">No stats yet. Click Refresh.</p>
         <div class="card mt-3" v-if="stats">
           <div class="card-body">
             <h2 class="h6">Treks by status</h2>
-            <ul class="mb-0" v-if="Object.keys(stats.treks_by_status || {}).length">
-              <li v-for="(count, status) in stats.treks_by_status" :key="status">{{ status }}: {{ count }}</li>
+            <ul class="mb-0 list-unstyled" v-if="Object.keys(stats.treks_by_status || {}).length">
+              <li v-for="(count, status) in stats.treks_by_status" :key="status" class="mb-1">
+                <span class="badge" :class="statusBadgeClass(status)">{{ status }}</span>
+                <span class="ms-2">{{ count }}</span>
+              </li>
             </ul>
             <p class="text-muted mb-0" v-else>No treks yet.</p>
           </div>
@@ -980,14 +1149,16 @@ createApp({
                       <input v-model="trekForm.end_date" type="date" class="form-control">
                     </div>
                   </div>
-                  <button class="btn btn-success me-2" type="submit">Save</button>
+                  <button class="btn btn-success me-2" type="submit" :disabled="saving">
+                    {{ saving ? 'Saving...' : 'Save' }}
+                  </button>
                   <button class="btn btn-outline-secondary" type="button" @click="resetTrekForm">Clear</button>
                 </form>
               </div>
             </div>
           </div>
           <div class="col-lg-7">
-            <div class="input-group mb-2">
+            <div class="input-group mb-3">
               <input v-model="trekSearch" class="form-control" placeholder="Search treks by name, location, or id">
               <button class="btn btn-outline-success" @click="loadAdminData">Search</button>
             </div>
@@ -1002,12 +1173,15 @@ createApp({
                   <tr v-for="t in treks" :key="t.id">
                     <td>{{ t.id }}</td>
                     <td>{{ t.name }}<div class="small text-muted">{{ t.location }} · {{ t.difficulty }}</div></td>
-                    <td>{{ t.status }}</td>
+                    <td><span class="badge" :class="statusBadgeClass(t.status)">{{ t.status }}</span></td>
                     <td>{{ t.assigned_staff_name || '-' }}</td>
                     <td class="text-nowrap">
                       <button class="btn btn-sm btn-outline-primary" @click="editTrek(t)">Edit</button>
                       <button class="btn btn-sm btn-outline-danger" @click="deleteTrek(t.id)">Delete</button>
                     </td>
+                  </tr>
+                  <tr v-if="!treks.length">
+                    <td colspan="5" class="text-muted">No treks yet. Create one on the left.</td>
                   </tr>
                 </tbody>
               </table>
@@ -1033,7 +1207,8 @@ createApp({
                   </div>
                   <div class="mb-2">
                     <label class="form-label">Password</label>
-                    <input v-model="staffForm.password" type="password" class="form-control" required>
+                    <input v-model="staffForm.password" type="password" class="form-control" required minlength="6">
+                    <div class="form-text">At least 6 characters.</div>
                   </div>
                   <div class="mb-2">
                     <label class="form-label">Phone</label>
@@ -1043,13 +1218,15 @@ createApp({
                     <label class="form-label">Contact details</label>
                     <input v-model="staffForm.contact_details" class="form-control">
                   </div>
-                  <button class="btn btn-success" type="submit">Create staff</button>
+                  <button class="btn btn-success" type="submit" :disabled="saving">
+                    {{ saving ? 'Creating...' : 'Create staff' }}
+                  </button>
                 </form>
               </div>
             </div>
           </div>
           <div class="col-lg-8">
-            <div class="input-group mb-2">
+            <div class="input-group mb-3">
               <input v-model="staffSearch" class="form-control" placeholder="Search staff by name, email, or id">
               <button class="btn btn-outline-success" @click="loadAdminData">Search</button>
             </div>
@@ -1076,6 +1253,9 @@ createApp({
                       </button>
                     </td>
                   </tr>
+                  <tr v-if="!staffList.length">
+                    <td colspan="4" class="text-muted">No staff yet. Add one on the left.</td>
+                  </tr>
                 </tbody>
               </table>
             </div>
@@ -1084,7 +1264,7 @@ createApp({
       </div>
 
       <div v-else-if="adminTab === 'users'">
-        <div class="input-group mb-2">
+        <div class="input-group mb-3">
           <input v-model="userSearch" class="form-control" placeholder="Search users by name, email, or id">
           <button class="btn btn-outline-success" @click="loadAdminData">Search</button>
         </div>
@@ -1110,6 +1290,9 @@ createApp({
                     {{ u.is_blacklisted ? 'Unblacklist' : 'Blacklist' }}
                   </button>
                 </td>
+              </tr>
+              <tr v-if="!users.length">
+                <td colspan="4" class="text-muted">No trekkers registered yet.</td>
               </tr>
             </tbody>
           </table>
@@ -1145,7 +1328,7 @@ createApp({
                 <td>{{ b.id }}</td>
                 <td>{{ b.user_name }}<div class="small text-muted">{{ b.user_email }}</div></td>
                 <td>{{ b.trek_name }}</td>
-                <td>{{ b.status }}</td>
+                <td><span class="badge" :class="statusBadgeClass(b.status)">{{ b.status }}</span></td>
                 <td>{{ b.payment_status }}</td>
                 <td>{{ b.booking_date }}</td>
               </tr>
@@ -1165,11 +1348,12 @@ createApp({
       <div v-if="staffInfo" class="alert alert-success py-2">{{ staffInfo }}</div>
 
       <div v-if="!selectedStaffTrek">
-        <div class="d-flex justify-content-between align-items-center mb-2">
+        <div class="d-flex justify-content-between align-items-center mb-3">
           <h2 class="h5 mb-0">Assigned treks</h2>
           <button class="btn btn-sm btn-outline-success" @click="loadStaffDashboard">Refresh</button>
         </div>
-        <div class="table-responsive">
+        <p v-if="staffLoading" class="text-muted">Loading assigned treks...</p>
+        <div class="table-responsive" v-else>
           <table class="table table-sm table-striped align-middle">
             <thead>
               <tr>
@@ -1180,7 +1364,7 @@ createApp({
               <tr v-for="t in staffTreks" :key="t.id">
                 <td>{{ t.id }}</td>
                 <td>{{ t.name }}<div class="small text-muted">{{ t.location }} · {{ t.difficulty }}</div></td>
-                <td>{{ t.status }}</td>
+                <td><span class="badge" :class="statusBadgeClass(t.status)">{{ t.status }}</span></td>
                 <td>{{ t.available_slots }}</td>
                 <td>{{ t.registered_count }}</td>
                 <td><button class="btn btn-sm btn-outline-primary" @click="openStaffTrek(t)">Manage</button></td>
@@ -1232,7 +1416,7 @@ createApp({
                     <tbody>
                       <tr v-for="p in staffParticipants" :key="p.booking_id">
                         <td>{{ p.user_name }}<div class="small text-muted">{{ p.user_email }}</div></td>
-                        <td>{{ p.status }}</td>
+                        <td><span class="badge" :class="statusBadgeClass(p.status)">{{ p.status }}</span></td>
                         <td class="text-nowrap">
                           <button class="btn btn-sm btn-outline-secondary" @click="updateParticipantStatus(p.booking_id, 'Cancelled')">Cancel</button>
                           <button class="btn btn-sm btn-outline-success" @click="updateParticipantStatus(p.booking_id, 'Completed')">Complete</button>
@@ -1259,7 +1443,7 @@ createApp({
       <div v-if="userError" class="alert alert-danger py-2">{{ userError }}</div>
       <div v-if="userInfo" class="alert alert-success py-2">{{ userInfo }}</div>
 
-      <ul class="nav nav-tabs mb-3">
+      <ul class="nav nav-tabs nav-tabs-scroll mb-3">
         <li class="nav-item">
           <button class="nav-link" :class="{ active: userTab === 'treks' }" @click="userTab = 'treks'">Available treks</button>
         </li>
@@ -1297,7 +1481,8 @@ createApp({
             <button class="btn btn-success w-100" @click="loadOpenTreks">Go</button>
           </div>
         </div>
-        <div class="table-responsive">
+        <p v-if="userLoading" class="text-muted">Loading treks...</p>
+        <div class="table-responsive" v-else>
           <table class="table table-sm table-striped align-middle">
             <thead>
               <tr>
@@ -1311,7 +1496,11 @@ createApp({
                 <td>{{ t.duration_days }}</td>
                 <td>{{ t.available_slots }}</td>
                 <td>
-                  <button class="btn btn-sm btn-success" :disabled="t.available_slots < 1" @click="bookTrek(t.id)">Book</button>
+                  <button
+                    class="btn btn-sm btn-success"
+                    :disabled="t.available_slots < 1 || busyBookId === t.id"
+                    @click="bookTrek(t.id)"
+                  >{{ busyBookId === t.id ? 'Booking...' : 'Book' }}</button>
                 </td>
               </tr>
               <tr v-if="!openTreks.length">
@@ -1333,11 +1522,15 @@ createApp({
             <tbody>
               <tr v-for="b in activeBookings" :key="b.id">
                 <td>{{ b.trek_name }}<div class="small text-muted">{{ b.trek_location }} · {{ b.difficulty }}</div></td>
-                <td>{{ b.trek_status }}</td>
+                <td><span class="badge" :class="statusBadgeClass(b.trek_status)">{{ b.trek_status }}</span></td>
                 <td><span class="badge text-bg-success">Booked</span></td>
                 <td>{{ b.booking_date }}</td>
                 <td>
-                  <button class="btn btn-sm btn-outline-danger" @click="cancelMyBooking(b.id)">Cancel</button>
+                  <button
+                    class="btn btn-sm btn-outline-danger"
+                    :disabled="busyCancelId === b.id"
+                    @click="cancelMyBooking(b.id)"
+                  >{{ busyCancelId === b.id ? 'Cancelling...' : 'Cancel' }}</button>
                 </td>
               </tr>
               <tr v-if="!activeBookings.length">
@@ -1377,10 +1570,9 @@ createApp({
                   <div>Booked on: {{ b.booking_date }}</div>
                 </td>
                 <td>{{ b.assigned_staff_name || '-' }}</td>
-                <td>{{ b.trek_status }}</td>
+                <td><span class="badge" :class="statusBadgeClass(b.trek_status)">{{ b.trek_status }}</span></td>
                 <td>
-                  <span v-if="b.status === 'Cancelled'" class="badge text-bg-secondary">Cancelled</span>
-                  <span v-else class="badge text-bg-primary">{{ b.status }}</span>
+                  <span class="badge" :class="statusBadgeClass(b.status)">{{ b.status }}</span>
                 </td>
               </tr>
               <tr v-if="!historyBookings.length">
@@ -1408,7 +1600,9 @@ createApp({
                 <label class="form-label">New password (optional)</label>
                 <input v-model="profileForm.password" type="password" class="form-control" minlength="6">
               </div>
-              <button class="btn btn-success" type="submit">Save profile</button>
+              <button class="btn btn-success" type="submit" :disabled="saving">
+                {{ saving ? 'Saving...' : 'Save profile' }}
+              </button>
             </form>
           </div>
         </div>

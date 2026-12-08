@@ -2,11 +2,19 @@ from datetime import datetime
 
 from flask import Blueprint, jsonify, request
 from sqlalchemy import func, or_
+from sqlalchemy.orm import joinedload
 
 from app import db
-from app.cache import cached_json, invalidate_prefixes, invalidate_trek_related, ttl_from_config
+from app.cache import (
+    cached_json,
+    invalidate_prefixes,
+    invalidate_trek_related,
+    try_cached_response,
+    ttl_from_config,
+)
 from app.decorators import role_required
 from app.models import Booking, StaffProfile, Trek, User
+from app.validators import is_valid_email, password_error
 
 admin_bp = Blueprint("admin", __name__, url_prefix="/api/admin")
 
@@ -100,6 +108,8 @@ def apply_trek_fields(trek, data, required=False):
             trek.end_date = parse_date(data.get("end_date"))
         except ValueError:
             return "end_date must be YYYY-MM-DD"
+    if trek.start_date and trek.end_date and trek.end_date < trek.start_date:
+        return "end_date must be on or after start_date"
     return None
 
 
@@ -112,6 +122,10 @@ def admin_ping():
 @admin_bp.get("/stats")
 @role_required("admin")
 def admin_stats():
+    hit = try_cached_response("admin:stats")
+    if hit:
+        return hit
+
     total_treks = Trek.query.count()
     total_users = User.query.filter_by(role="trekker").count()
     total_staff = User.query.filter_by(role="staff").count()
@@ -137,8 +151,12 @@ def admin_stats():
 @admin_bp.get("/treks")
 @role_required("admin")
 def list_treks():
+    hit = try_cached_response("admin:treks")
+    if hit:
+        return hit
+
     q = (request.args.get("q") or "").strip()
-    query = Trek.query
+    query = Trek.query.options(joinedload(Trek.assigned_staff))
     if q:
         filters = [Trek.name.ilike(f"%{q}%"), Trek.location.ilike(f"%{q}%")]
         if q.isdigit():
@@ -173,7 +191,10 @@ def create_trek():
 @admin_bp.get("/treks/<int:trek_id>")
 @role_required("admin")
 def get_trek(trek_id):
-    trek = Trek.query.get(trek_id)
+    hit = try_cached_response("admin:treks:" + str(trek_id))
+    if hit:
+        return hit
+    trek = Trek.query.options(joinedload(Trek.assigned_staff)).get(trek_id)
     if not trek:
         return jsonify({"error": "trek not found"}), 404
     return cached_json(
@@ -235,6 +256,10 @@ def staff_to_dict(user):
 @admin_bp.get("/staff")
 @role_required("admin")
 def list_staff():
+    hit = try_cached_response("admin:staff")
+    if hit:
+        return hit
+
     q = (request.args.get("q") or "").strip()
     query = User.query.filter_by(role="staff")
     if q:
@@ -259,6 +284,11 @@ def create_staff():
 
     if not name or not email or not password:
         return jsonify({"error": "name, email, and password are required"}), 400
+    if not is_valid_email(email):
+        return jsonify({"error": "email format is invalid"}), 400
+    pwd_err = password_error(password)
+    if pwd_err:
+        return jsonify({"error": pwd_err}), 400
     if User.query.filter_by(email=email).first():
         return jsonify({"error": "email already registered"}), 409
 
@@ -386,6 +416,10 @@ def booking_to_dict(booking):
 @admin_bp.get("/users")
 @role_required("admin")
 def list_users():
+    hit = try_cached_response("admin:users")
+    if hit:
+        return hit
+
     q = (request.args.get("q") or "").strip()
     query = User.query.filter_by(role="trekker")
     if q:
@@ -428,11 +462,19 @@ def update_user(user_id):
 @admin_bp.get("/bookings")
 @role_required("admin")
 def list_bookings():
+    hit = try_cached_response("admin:bookings")
+    if hit:
+        return hit
+
     status = (request.args.get("status") or "").strip()
     q = (request.args.get("q") or "").strip()
     trek_id = (request.args.get("trek_id") or "").strip()
 
-    query = Booking.query.join(User, Booking.user_id == User.id).join(Trek, Booking.trek_id == Trek.id)
+    query = (
+        Booking.query.options(joinedload(Booking.user), joinedload(Booking.trek))
+        .join(User, Booking.user_id == User.id)
+        .join(Trek, Booking.trek_id == Trek.id)
+    )
 
     if status:
         if status not in ("Booked", "Cancelled", "Completed"):

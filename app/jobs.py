@@ -4,7 +4,7 @@ from flask import Blueprint, current_app, jsonify, send_file
 from flask_jwt_extended import get_jwt_identity
 
 from app import db
-from app.cache import cached_json, invalidate_prefixes, ttl_from_config
+from app.cache import cached_json, invalidate_prefixes, try_cached_response, ttl_from_config
 from app.decorators import role_required
 from app.models import ExportJob, User
 
@@ -18,8 +18,7 @@ def _reports_dir():
 
 
 def _current_user():
-    email = get_jwt_identity()
-    return User.query.filter_by(email=email).first()
+    return User.query.get(int(get_jwt_identity()))
 
 
 def export_job_to_dict(job):
@@ -69,6 +68,10 @@ def trigger_monthly_report():
 @jobs_bp.get("/admin/reports")
 @role_required("admin")
 def list_reports():
+    hit = try_cached_response("admin:reports")
+    if hit:
+        return hit
+
     folder = _reports_dir()
     files = []
     for name in sorted(os.listdir(folder), reverse=True):

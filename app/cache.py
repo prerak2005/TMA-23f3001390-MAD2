@@ -38,14 +38,20 @@ def init_cache(app=None):
     if app is None:
         app = current_app
     configured = app.config.get("CACHE_REDIS_URL")
+    _client = None
+    _url = None
+    if not configured:
+        return
+
     urls = [configured]
-    if configured and ("127.0.0.1" in configured or "localhost" in configured):
+    # Skip slow WSL probe during tests
+    if not app.config.get("TESTING") and (
+        "127.0.0.1" in configured or "localhost" in configured
+    ):
         fallback = _wsl_url(configured)
         if fallback and fallback not in urls:
             urls.append(fallback)
 
-    _client = None
-    _url = None
     for url in urls:
         try:
             _client = _try_connect(url)
@@ -118,17 +124,24 @@ def invalidate_prefixes(*prefixes):
         return
 
 
+def try_cached_response(prefix, user_id=None, status=200):
+    """Return (response, status) on HIT, else None so the caller can query DB."""
+    if not _ensure():
+        return None
+    key = make_cache_key(prefix, user_id=user_id)
+    cached = cache_get(key)
+    if cached is None:
+        return None
+    resp = jsonify(cached)
+    resp.headers["X-Cache"] = "HIT"
+    return resp, status
+
+
 def cached_json(prefix, payload, ttl, user_id=None, status=200):
     key = make_cache_key(prefix, user_id=user_id)
     if not _ensure():
         resp = jsonify(payload)
         resp.headers["X-Cache"] = "BYPASS"
-        return resp, status
-
-    cached = cache_get(key)
-    if cached is not None:
-        resp = jsonify(cached)
-        resp.headers["X-Cache"] = "HIT"
         return resp, status
 
     cache_set(key, payload, ttl)

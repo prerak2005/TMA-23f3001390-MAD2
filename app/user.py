@@ -1,9 +1,16 @@
 from flask import Blueprint, jsonify, request
 from flask_jwt_extended import get_jwt_identity
 from sqlalchemy import or_
+from sqlalchemy.orm import joinedload
 
 from app import db
-from app.cache import cached_json, invalidate_prefixes, invalidate_trek_related, ttl_from_config
+from app.cache import (
+    cached_json,
+    invalidate_prefixes,
+    invalidate_trek_related,
+    try_cached_response,
+    ttl_from_config,
+)
 from app.decorators import role_required
 from app.models import Booking, Trek, User
 
@@ -83,6 +90,10 @@ def open_trek_to_dict(trek):
 @user_bp.get("/treks")
 @role_required("trekker")
 def list_open_treks():
+    hit = try_cached_response("user:treks")
+    if hit:
+        return hit
+
     query = Trek.query.filter_by(status="Open")
 
     difficulty = (request.args.get("difficulty") or "").strip()
@@ -115,6 +126,10 @@ def list_open_treks():
 @user_bp.get("/treks/<int:trek_id>")
 @role_required("trekker")
 def get_open_trek(trek_id):
+    hit = try_cached_response("user:treks:" + str(trek_id))
+    if hit:
+        return hit
+
     trek = Trek.query.get(trek_id)
     if not trek or trek.status != "Open":
         return jsonify({"error": "trek not found"}), 404
@@ -188,7 +203,13 @@ def list_my_bookings():
     if not user:
         return jsonify({"error": "user not found"}), 404
 
-    query = Booking.query.filter_by(user_id=user.id)
+    hit = try_cached_response("user:bookings", user_id=user.id)
+    if hit:
+        return hit
+
+    query = Booking.query.options(
+        joinedload(Booking.trek).joinedload(Trek.assigned_staff)
+    ).filter_by(user_id=user.id)
     status = (request.args.get("status") or "").strip()
     if status:
         query = query.filter_by(status=status)

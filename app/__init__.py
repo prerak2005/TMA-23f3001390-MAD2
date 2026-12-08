@@ -42,6 +42,10 @@ def create_app(config_class=Config):
     app.register_blueprint(user_bp)
     app.register_blueprint(jobs_bp)
 
+    from app.celery_app import init_celery
+
+    init_celery(app)
+
     @app.route("/")
     def index():
         return render_template("index.html")

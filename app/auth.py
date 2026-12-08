@@ -4,6 +4,7 @@ from flask_jwt_extended import create_access_token, get_jwt_identity, jwt_requir
 from app import db
 from app.cache import invalidate_prefixes
 from app.models import User
+from app.validators import is_valid_email, password_error
 
 auth_bp = Blueprint("auth", __name__, url_prefix="/api/auth")
 
@@ -17,6 +18,11 @@ def register():
 
     if not name or not email or not password:
         return jsonify({"error": "name, email, and password are required"}), 400
+    if not is_valid_email(email):
+        return jsonify({"error": "email format is invalid"}), 400
+    pwd_err = password_error(password)
+    if pwd_err:
+        return jsonify({"error": pwd_err}), 400
 
     if User.query.filter_by(email=email).first():
         return jsonify({"error": "email already registered"}), 409
