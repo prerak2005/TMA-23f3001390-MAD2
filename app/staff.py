@@ -168,6 +168,8 @@ def update_participant(trek_id, booking_id):
     # Staff cancel of a Booked seat restores one slot (same as user cancel)
     if previous == "Booked" and status == "Cancelled":
         trek.available_slots += 1
+    if status == "Cancelled" and booking.payment_status == "Paid":
+        booking.payment_status = "Refunded"
 
     db.session.commit()
     invalidate_trek_related()

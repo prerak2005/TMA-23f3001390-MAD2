@@ -1,9 +1,12 @@
+from uuid import uuid4
+
 from flask import Blueprint, jsonify, request
 from flask_jwt_extended import get_jwt_identity
 from sqlalchemy import or_
 from sqlalchemy.orm import joinedload
 
 from app import db
+from app.analytics import trek_fee
 from app.cache import (
     cached_json,
     invalidate_prefixes,
@@ -157,6 +160,7 @@ def booking_to_dict(booking):
         "booking_date": booking.booking_date.isoformat() if booking.booking_date else None,
         "status": booking.status,
         "payment_status": booking.payment_status,
+        "fee": trek_fee(trek) if trek else 0,
     }
 
 
@@ -183,6 +187,7 @@ def book_trek(trek_id):
             return jsonify({"error": "trek already completed for this user"}), 409
         # Cancelled -> reopen
         existing.status = "Booked"
+        existing.payment_status = "Pending"
         trek.available_slots -= 1
         db.session.commit()
         invalidate_trek_related()
@@ -238,9 +243,36 @@ def cancel_booking(booking_id):
         return jsonify({"error": "only Booked bookings can be cancelled"}), 400
 
     booking.status = "Cancelled"
+    if booking.payment_status == "Paid":
+        booking.payment_status = "Refunded"
     trek = booking.trek
     if trek is not None:
         trek.available_slots += 1
     db.session.commit()
     invalidate_trek_related()
     return jsonify(booking_to_dict(booking)), 200
+
+
+# Simulated payment: no real gateway, just marks the booking Paid
+@user_bp.post("/bookings/<int:booking_id>/pay")
+@role_required("trekker")
+def pay_booking(booking_id):
+    user = current_user()
+    if not user:
+        return jsonify({"error": "user not found"}), 404
+
+    booking = Booking.query.filter_by(id=booking_id, user_id=user.id).first()
+    if not booking:
+        return jsonify({"error": "booking not found"}), 404
+    if booking.status != "Booked":
+        return jsonify({"error": "only Booked bookings can be paid"}), 400
+    if booking.payment_status == "Paid":
+        return jsonify({"error": "booking is already paid"}), 409
+
+    booking.payment_status = "Paid"
+    db.session.commit()
+    invalidate_trek_related()
+
+    payload = booking_to_dict(booking)
+    payload["transaction_ref"] = "SIM-" + uuid4().hex[:10].upper()
+    return jsonify(payload), 200
