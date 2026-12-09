@@ -31,7 +31,7 @@ def register():
     user.set_password(password)
     db.session.add(user)
     db.session.commit()
-    invalidate_prefixes("admin:users", "admin:stats")
+    invalidate_prefixes("admin:users", "admin:stats", "public:stats")
 
     return jsonify({
         "id": user.id,

@@ -1,19 +1,24 @@
 import json
 import subprocess
+import time
 
 import redis
 from flask import current_app, jsonify, request
 
+# If Redis is unreachable, wait this long before trying to connect again
+RETRY_SECONDS = 30
+
 _client = None
 _url = None
+_last_try = 0.0
 
 
 def _try_connect(url):
     client = redis.from_url(
         url,
         decode_responses=True,
-        socket_connect_timeout=3,
-        socket_timeout=3,
+        socket_connect_timeout=1,
+        socket_timeout=1,
     )
     client.ping()
     return client
@@ -23,7 +28,7 @@ def _wsl_url(url):
     # Windows often cannot reach WSL Redis on 127.0.0.1; try the WSL VM IP.
     try:
         out = subprocess.check_output(
-            ["wsl", "-e", "hostname", "-I"], text=True, timeout=15
+            ["wsl", "-e", "hostname", "-I"], text=True, timeout=5
         )
         ip = out.strip().split()[0]
     except Exception:
@@ -33,32 +38,40 @@ def _wsl_url(url):
     return url.replace("127.0.0.1", ip).replace("localhost", ip)
 
 
-def init_cache(app=None):
+def _connect(url):
     global _client, _url
+    try:
+        _client = _try_connect(url)
+        _url = url
+    except Exception:
+        return False
+    # Writes made while Redis was unreachable could not clear old entries, so start fresh
+    invalidate_prefixes("")
+    return True
+
+
+def init_cache(app=None):
+    global _client, _url, _last_try
     if app is None:
         app = current_app
     configured = app.config.get("CACHE_REDIS_URL")
     _client = None
     _url = None
+    _last_try = time.time()
     if not configured:
         return
 
-    urls = [configured]
-    # Skip slow WSL probe during tests
-    if not app.config.get("TESTING") and (
-        "127.0.0.1" in configured or "localhost" in configured
-    ):
-        fallback = _wsl_url(configured)
-        if fallback and fallback not in urls:
-            urls.append(fallback)
+    if _connect(configured):
+        return
 
-    for url in urls:
-        try:
-            _client = _try_connect(url)
-            _url = url
-            return
-        except Exception:
-            continue
+    # Only probe WSL when the local URL failed (and never in tests: it is slow)
+    if app.config.get("TESTING"):
+        return
+    if "127.0.0.1" not in configured and "localhost" not in configured:
+        return
+    fallback = _wsl_url(configured)
+    if fallback and fallback != configured:
+        _connect(fallback)
 
 
 def cache_available():
@@ -66,12 +79,21 @@ def cache_available():
 
 
 def _ensure():
-    if _client is None:
-        try:
-            init_cache()
-        except Exception:
-            return False
+    if _client is not None:
+        return True
+    if time.time() - _last_try < RETRY_SECONDS:
+        return False
+    try:
+        init_cache()
+    except Exception:
+        return False
     return _client is not None
+
+
+def _drop_client():
+    # Redis went away: forget it so _ensure() waits RETRY_SECONDS before retrying
+    global _client
+    _client = None
 
 
 def make_cache_key(prefix, user_id=None):
@@ -90,6 +112,7 @@ def cache_get(key):
     try:
         raw = _client.get(key)
     except Exception:
+        _drop_client()
         return None
     if raw is None:
         return None
@@ -106,6 +129,7 @@ def cache_set(key, value, ttl):
         _client.setex(key, int(ttl), json.dumps(value))
         return True
     except Exception:
+        _drop_client()
         return False
 
 
@@ -121,6 +145,7 @@ def invalidate_prefixes(*prefixes):
         if keys:
             _client.delete(*keys)
     except Exception:
+        _drop_client()
         return
 
 
