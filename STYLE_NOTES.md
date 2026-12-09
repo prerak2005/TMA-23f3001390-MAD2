@@ -41,6 +41,7 @@ Badge text: Bootstrap hard-codes black text on `text-bg-info` / `text-bg-warning
 - **Navbar:** `navbar navbar-expand-md navbar-dark`, `navbar-brand`, `navbar-toggler`, `collapse navbar-collapse`, `btn-outline-light`, `badge`, `align-self-start align-self-md-center` (role badge keeps its size in the mobile menu)
 - **Landing page:** hero `section` + `btn-warning btn-lg` (accent CTA), `spinner-border` while loading, stat cards (`card` + `d-flex align-items-center gap-3`), chart cards with `card-header`, trek card grid `col-12 col-md-6 col-lg-4` with `card-footer`, `list-unstyled` for trek details
 - **Trekker dashboard:** stat cards (`col-12 col-sm-4`), `nav nav-tabs` with icons, filter row inside a `card` (`row g-2 align-items-end`, `form-select`, `input-group`), trek card grid `col-12 col-md-6 col-lg-4` with `card-footer` (slots + Book), `table table-hover align-middle` inside `card overflow-hidden` (rounded corners), `table-responsive`, `btn-warning` for Pay now, `btn-outline-danger` for Cancel, `spinner-border-sm` inside busy buttons, `modal-dialog-centered` pay modal, profile form in `card` + `card-header`
+- **Staff dashboard:** stat cards (assigned / open now / completed, counted with `staffTreks.filter(...)` in the template), treks table inside `card overflow-hidden` with a `card-header` + Refresh button, `table-hover`, difficulty + status badges, `btn-outline-primary` Manage; manage view: `btn-outline-secondary` Back, update form `card` (`col-12 col-lg-4`), participants `card` (`col-12 col-lg-8`) with count `badge-soft`; action buttons Complete = `btn-success`, Booked = `btn-outline-secondary`, Cancel = `btn-outline-danger`; `empty-state` for no treks / no participants
 - **Login / Register:** `card`, `row justify-content-center`, `col-12 col-md-6 col-lg-4`, `form-label`, `form-control`, `input-group` + `input-group-text`, `form-text`, `btn btn-success w-100`, `spinner-border spinner-border-sm`, `alert alert-danger / alert-success`
 
 ## Custom classes (all in custom.css)
@@ -66,7 +67,7 @@ Badge text: Bootstrap hard-codes black text on `text-bg-info` / `text-bg-warning
 - [x] Step 1: theme variables, navbar, login, register
 - [x] Step 2: landing page
 - [x] Step 3: trekker dashboard
-- [ ] Step 4: staff dashboard
+- [x] Step 4: staff dashboard
 - [ ] Step 5: admin dashboard
 
 ## Notes

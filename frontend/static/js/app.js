@@ -1692,93 +1692,162 @@ createApp({
     </div>
 
     <div v-else-if="page === 'staff'" class="container py-4">
-      <h1 class="h3 mb-3">Staff dashboard</h1>
-      <p v-if="me" class="text-muted">Signed in as <strong>{{ me.name }}</strong> &lt;{{ me.email }}&gt;</p>
-      <div v-if="staffError" class="alert alert-danger py-2">{{ staffError }}</div>
-      <div v-if="staffInfo" class="alert alert-success py-2">{{ staffInfo }}</div>
+      <div class="mb-4">
+        <h1 class="h3 mb-1"><i class="bi bi-person-badge me-2 text-success"></i>Staff dashboard</h1>
+        <p v-if="me" class="text-muted mb-0">Welcome, <strong>{{ me.name }}</strong> · {{ me.email }}</p>
+      </div>
+
+      <div v-if="staffError" class="alert alert-danger py-2">
+        <i class="bi bi-exclamation-triangle me-1"></i> {{ staffError }}
+      </div>
+      <div v-if="staffInfo" class="alert alert-success py-2">
+        <i class="bi bi-check-circle me-1"></i> {{ staffInfo }}
+      </div>
 
       <div v-if="!selectedStaffTrek">
-        <div class="d-flex justify-content-between align-items-center mb-3">
-          <h2 class="h5 mb-0">Assigned treks</h2>
-          <button class="btn btn-sm btn-outline-success" @click="loadStaffDashboard">Refresh</button>
+        <div class="row g-3 mb-4">
+          <div class="col-12 col-sm-4">
+            <div class="card h-100"><div class="card-body d-flex align-items-center gap-3">
+              <div class="stat-icon"><i class="bi bi-map"></i></div>
+              <div><div class="stat-number">{{ staffTreks.length }}</div><div class="small text-muted">Assigned treks</div></div>
+            </div></div>
+          </div>
+          <div class="col-12 col-sm-4">
+            <div class="card h-100"><div class="card-body d-flex align-items-center gap-3">
+              <div class="stat-icon stat-icon-accent"><i class="bi bi-door-open"></i></div>
+              <div><div class="stat-number">{{ staffTreks.filter(t => t.status === 'Open').length }}</div><div class="small text-muted">Open now</div></div>
+            </div></div>
+          </div>
+          <div class="col-12 col-sm-4">
+            <div class="card h-100"><div class="card-body d-flex align-items-center gap-3">
+              <div class="stat-icon"><i class="bi bi-flag"></i></div>
+              <div><div class="stat-number">{{ staffTreks.filter(t => t.status === 'Completed').length }}</div><div class="small text-muted">Completed</div></div>
+            </div></div>
+          </div>
         </div>
-        <p v-if="staffLoading" class="text-muted">Loading assigned treks...</p>
-        <div class="table-responsive" v-else>
-          <table class="table table-sm table-striped align-middle">
-            <thead>
-              <tr>
-                <th>ID</th><th>Name</th><th>Status</th><th>Slots</th><th>Registered</th><th></th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="t in staffTreks" :key="t.id">
-                <td>{{ t.id }}</td>
-                <td>{{ t.name }}<div class="small text-muted">{{ t.location }} · {{ t.difficulty }}</div></td>
-                <td><span class="badge" :class="statusBadgeClass(t.status)">{{ t.status }}</span></td>
-                <td>{{ t.available_slots }}</td>
-                <td>{{ t.registered_count }}</td>
-                <td><button class="btn btn-sm btn-outline-primary" @click="openStaffTrek(t)">Manage</button></td>
-              </tr>
-              <tr v-if="!staffTreks.length">
-                <td colspan="6" class="text-muted">No treks assigned yet.</td>
-              </tr>
-            </tbody>
-          </table>
+
+        <div class="card overflow-hidden">
+          <div class="card-header d-flex justify-content-between align-items-center">
+            <span><i class="bi bi-list-task me-2"></i>Assigned treks</span>
+            <button class="btn btn-sm btn-outline-success" @click="loadStaffDashboard">
+              <i class="bi bi-arrow-clockwise me-1"></i> Refresh
+            </button>
+          </div>
+          <div v-if="staffLoading" class="text-center py-5">
+            <div class="spinner-border text-success" role="status"></div>
+            <p class="text-muted mt-2 mb-0">Loading assigned treks...</p>
+          </div>
+          <div v-else-if="staffTreks.length" class="table-responsive">
+            <table class="table table-hover align-middle">
+              <thead>
+                <tr>
+                  <th>Trek</th><th>Difficulty</th><th>Dates</th><th>Status</th><th>Slots left</th><th>Booked</th><th class="text-end">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="t in staffTreks" :key="t.id">
+                  <td>
+                    <div class="fw-semibold">{{ t.name }}</div>
+                    <div class="small text-muted"><i class="bi bi-geo-alt me-1"></i>{{ t.location }} · #{{ t.id }}</div>
+                  </td>
+                  <td><span class="badge" :class="'badge-' + t.difficulty.toLowerCase()">{{ t.difficulty }}</span></td>
+                  <td class="small text-nowrap">{{ t.start_date || '-' }} → {{ t.end_date || '-' }}</td>
+                  <td><span class="badge" :class="statusBadgeClass(t.status)">{{ t.status }}</span></td>
+                  <td>{{ t.available_slots }}</td>
+                  <td><i class="bi bi-people me-1 text-muted"></i>{{ t.registered_count }}</td>
+                  <td class="text-end">
+                    <button class="btn btn-sm btn-outline-primary" @click="openStaffTrek(t)">
+                      <i class="bi bi-pencil-square me-1"></i> Manage
+                    </button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div v-else class="empty-state">
+            <i class="bi bi-signpost-split"></i>
+            <p class="mt-2 mb-0">No treks assigned to you yet. An admin will assign treks here.</p>
+          </div>
         </div>
       </div>
 
       <div v-else>
-        <button class="btn btn-sm btn-outline-secondary mb-3" @click="backToStaffList">Back to list</button>
+        <button class="btn btn-sm btn-outline-secondary mb-3" @click="backToStaffList">
+          <i class="bi bi-arrow-left me-1"></i> Back to list
+        </button>
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+          <h2 class="h4 mb-0">{{ selectedStaffTrek.name }}</h2>
+          <span class="badge" :class="'badge-' + selectedStaffTrek.difficulty.toLowerCase()">{{ selectedStaffTrek.difficulty }}</span>
+          <span class="badge" :class="statusBadgeClass(selectedStaffTrek.status)">{{ selectedStaffTrek.status }}</span>
+        </div>
+        <p class="text-muted"><i class="bi bi-geo-alt me-1"></i>{{ selectedStaffTrek.location }}</p>
+
         <div class="row g-3">
-          <div class="col-lg-5">
+          <div class="col-12 col-lg-4">
             <div class="card">
+              <div class="card-header"><i class="bi bi-sliders me-2"></i>Update trek</div>
               <div class="card-body">
-                <h2 class="h5">{{ selectedStaffTrek.name }}</h2>
-                <p class="text-muted small mb-3">{{ selectedStaffTrek.location }} · {{ selectedStaffTrek.difficulty }}</p>
                 <form @submit.prevent="saveStaffTrek">
-                  <div class="mb-2">
-                    <label class="form-label">Available slots</label>
-                    <input v-model.number="staffTrekEdit.available_slots" type="number" min="0" class="form-control" required>
-                  </div>
                   <div class="mb-3">
-                    <label class="form-label">Status</label>
-                    <select v-model="staffTrekEdit.status" class="form-select" required>
+                    <label class="form-label" for="s-slots">Available slots</label>
+                    <div class="input-group">
+                      <span class="input-group-text"><i class="bi bi-people"></i></span>
+                      <input id="s-slots" v-model.number="staffTrekEdit.available_slots" type="number" min="0" class="form-control" required>
+                    </div>
+                  </div>
+                  <div class="mb-4">
+                    <label class="form-label" for="s-status">Status</label>
+                    <select id="s-status" v-model="staffTrekEdit.status" class="form-select" required>
                       <option>Open</option>
                       <option>Closed</option>
                       <option>Ongoing</option>
                       <option>Completed</option>
                     </select>
                   </div>
-                  <button class="btn btn-success" type="submit">Save trek</button>
+                  <button class="btn btn-success w-100" type="submit">
+                    <i class="bi bi-check-lg me-1"></i> Save trek
+                  </button>
                 </form>
               </div>
             </div>
           </div>
-          <div class="col-lg-7">
-            <div class="card">
-              <div class="card-body">
-                <h2 class="h5">Participants</h2>
-                <div class="table-responsive">
-                  <table class="table table-sm table-striped align-middle">
-                    <thead>
-                      <tr><th>Name</th><th>Status</th><th></th></tr>
-                    </thead>
-                    <tbody>
-                      <tr v-for="p in staffParticipants" :key="p.booking_id">
-                        <td>{{ p.user_name }}<div class="small text-muted">{{ p.user_email }}</div></td>
-                        <td><span class="badge" :class="statusBadgeClass(p.status)">{{ p.status }}</span></td>
-                        <td class="text-nowrap">
-                          <button class="btn btn-sm btn-outline-secondary" @click="updateParticipantStatus(p.booking_id, 'Cancelled')">Cancel</button>
-                          <button class="btn btn-sm btn-outline-success" @click="updateParticipantStatus(p.booking_id, 'Completed')">Complete</button>
-                          <button class="btn btn-sm btn-outline-primary" @click="updateParticipantStatus(p.booking_id, 'Booked')">Booked</button>
-                        </td>
-                      </tr>
-                      <tr v-if="!staffParticipants.length">
-                        <td colspan="3" class="text-muted">No participants yet.</td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
+          <div class="col-12 col-lg-8">
+            <div class="card overflow-hidden">
+              <div class="card-header d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-people me-2"></i>Participants</span>
+                <span class="badge badge-soft">{{ staffParticipants.length }}</span>
+              </div>
+              <div v-if="staffParticipants.length" class="table-responsive">
+                <table class="table table-hover align-middle">
+                  <thead>
+                    <tr><th>Trekker</th><th>Status</th><th>Payment</th><th class="text-end">Mark as</th></tr>
+                  </thead>
+                  <tbody>
+                    <tr v-for="p in staffParticipants" :key="p.booking_id">
+                      <td>
+                        <div class="fw-semibold">{{ p.user_name }}</div>
+                        <div class="small text-muted">{{ p.user_email }}</div>
+                      </td>
+                      <td><span class="badge" :class="statusBadgeClass(p.status)">{{ p.status }}</span></td>
+                      <td><span class="badge" :class="statusBadgeClass(p.payment_status)">{{ p.payment_status }}</span></td>
+                      <td class="text-end text-nowrap">
+                        <button class="btn btn-sm btn-success me-1" @click="updateParticipantStatus(p.booking_id, 'Completed')">
+                          <i class="bi bi-check-circle me-1"></i>Complete
+                        </button>
+                        <button class="btn btn-sm btn-outline-secondary me-1" @click="updateParticipantStatus(p.booking_id, 'Booked')">
+                          <i class="bi bi-arrow-counterclockwise me-1"></i>Booked
+                        </button>
+                        <button class="btn btn-sm btn-outline-danger" @click="updateParticipantStatus(p.booking_id, 'Cancelled')">
+                          <i class="bi bi-x-circle me-1"></i>Cancel
+                        </button>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <div v-else class="empty-state">
+                <i class="bi bi-people"></i>
+                <p class="mt-2 mb-0">No participants yet. Bookings for this trek will appear here.</p>
               </div>
             </div>
           </div>
