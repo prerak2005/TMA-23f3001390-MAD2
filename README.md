@@ -2,12 +2,12 @@
 
 A web app for running trekking trips: admins set up treks and staff, guides manage assigned groups, and trekkers browse open treks, book seats, and track their history.
 
-The backend is Flask + SQLite with JWT auth. The frontend is a single-page Vue 3 app (CDN) with Bootstrap 5 (trail/forest theme), responsive layout, booking toasts, and Add to Home Screen (PWA).
+The backend is Flask + SQLite with JWT auth. The frontend is a single-page Vue 3 app (CDN) with Bootstrap 5 (trail/forest theme), responsive layout, booking toasts, Chart.js analytics, a public landing dashboard, and Add to Home Screen (PWA).
 
 ## Tech stack
 
 - **Backend:** Flask, Flask-SQLAlchemy, Flask-JWT-Extended
-- **Frontend:** Vue 3 (CDN), Bootstrap 5 CSS + JS, light `theme.css`
+- **Frontend:** Vue 3 (CDN), Bootstrap 5 CSS + JS, Chart.js 4 (CDN), light `theme.css`
 - **Database:** SQLite (`instance/tma.db`)
 - **Jobs & cache:** Celery + Redis (background reminders/reports/exports, and API response caching)
 - **Tests:** pytest (`.\scripts\check.ps1` or `python -m pytest`)
@@ -90,11 +90,15 @@ New trekkers can also register from the Register page. Admin and staff accounts 
 
 ## Using the app
 
+### Public landing page (no login)
+
+Opening the app while logged out shows a read-only dashboard: total/open treks, trekker count, completed participations, most popular treks, monthly participation, treks by difficulty, and upcoming Open treks with their fee. It shows aggregates only — no names, emails, or phone numbers.
+
 ### Trekker
 
 1. Register or log in.
 2. **Available treks** — browse Open treks; filter by difficulty, location, duration, or search; book a seat when slots remain.
-3. **My bookings** — see active Booked trips; cancel to free a slot.
+3. **My bookings** — see active Booked trips with fee and payment status; **Pay now** (simulated); cancel to free a slot.
 4. **History** — Cancelled and Completed trips with dates and assigned staff; **Export CSV** for a downloadable history file.
 5. **Profile** — update name, phone, or password.
 
@@ -109,10 +113,11 @@ New trekkers can also register from the Register page. Admin and staff accounts 
 
 1. Log in as admin.
 2. **Overview** — totals for treks, users, staff, and bookings; generate/download the monthly activity report (HTML/PDF).
-3. **Treks** — create, edit, delete, search; assign staff; set dates, slots, and status.
-4. **Staff** — create guides; deactivate or blacklist.
-5. **Users** — search trekkers; deactivate or blacklist.
-6. **Bookings** — full booking history with status filter and search (user name/email/trek name).
+3. **Analytics** — Chart.js charts: most popular treks, participation by trek (Booked/Completed/Cancelled), booking trends over 12 months, monthly participation; payment summary with simulated revenue.
+4. **Treks** — create, edit, delete, search; assign staff; set dates, slots, and status.
+5. **Staff** — create guides; deactivate or blacklist.
+6. **Users** — search trekkers; deactivate or blacklist.
+7. **Bookings** — full booking history with status filter and search (user name/email/trek name).
 
 ## How booking works
 
@@ -122,6 +127,14 @@ New trekkers can also register from the Register page. Admin and staff accounts 
 - Cancelling a Booked seat restores one slot.
 - When staff mark a trek **Completed**, remaining Booked participants become Completed (slots are not restored).
 - Staff can only manage treks assigned to them; others return 403.
+
+## Payment simulation
+
+Optional and fake — no gateway, no real money.
+
+- Fee = `duration_days × TREK_FEE_PER_DAY` (default ₹1,500/day); nothing is stored on the trek.
+- New bookings start with payment **Pending**. **Pay now** opens a demo card form; confirming marks the booking **Paid** and returns a `SIM-…` transaction reference.
+- Cancelling a Paid booking (by the trekker or staff) marks it **Refunded**; rebooking resets it to Pending.
 
 ## Background jobs
 
@@ -172,9 +185,11 @@ requirements.txt       Python dependencies
 | Auth | `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me` |
 | User | `GET/POST /api/user/treks…`, `GET /api/user/bookings`, cancel, profile, CSV export |
 | Staff | `GET /api/staff/dashboard`, trek update, participants |
-| Admin | stats, treks CRUD/assign, staff, users, bookings, reports |
+| Admin | stats, `GET /api/admin/analytics`, treks CRUD/assign, staff, users, bookings, reports |
+| Payment | `POST /api/user/bookings/<id>/pay` (simulated) |
+| Public | `GET /api/public/stats` (no auth, aggregates only) |
 
-All role APIs expect `Authorization: Bearer <token>` after login.
+All role APIs (everything except `/api/public/*`) expect `Authorization: Bearer <token>` after login.
 
 ## Environment variables
 
@@ -187,4 +202,5 @@ All role APIs expect `Authorization: Bearer <token>` after login.
 | `REMINDER_DAYS_AHEAD` | Days before trek start for reminders (default `1`) |
 | `WEBHOOK_URL` | Optional HTTP webhook for notifications |
 | `CACHE_REDIS_URL` | API cache Redis (default `redis://127.0.0.1:6379/1`) |
-| `CACHE_TTL_TREKS` / `CACHE_TTL_LISTS` / `CACHE_TTL_REPORTS` | Cache TTLs in seconds |
+| `CACHE_TTL_TREKS` / `CACHE_TTL_LISTS` / `CACHE_TTL_REPORTS` / `CACHE_TTL_PUBLIC` | Cache TTLs in seconds |
+| `TREK_FEE_PER_DAY` | Simulated trek fee per day in INR (default `1500`) |
