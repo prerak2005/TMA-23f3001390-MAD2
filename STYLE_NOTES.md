@@ -1,0 +1,64 @@
+# Style notes (TMA UI theme)
+
+**One-sentence summary:** all colours, the font, corner radius and shadow are CSS variables at the top of `frontend/static/css/custom.css`, and Bootstrap's own variables are pointed at them, so every Bootstrap component picks up the forest-green / sand / orange trekking theme without custom components.
+
+## Palette
+
+| Variable | Hex | Used for |
+|----------|-----|----------|
+| `--tma-primary` | `#2f5d46` | Forest green: navbar, main buttons, links, `success` |
+| `--tma-primary-dark` | `#234736` | Hover/pressed green, Bootstrap `primary` |
+| `--tma-bg` | `#f5efe4` | Warm sand page background |
+| `--tma-surface` | `#ffffff` | Cards, tables, forms |
+| `--tma-text` | `#2b2b2b` | Dark charcoal text |
+| `--tma-muted` | `#6b6458` | Secondary text |
+| `--tma-accent` | `#d98a3d` | Muted orange: `warning` buttons/badges (e.g. Pending) |
+| `--tma-danger` | `#b5483b` | Brick red: delete / cancel |
+| `--tma-secondary` | `#7a7468` | Neutral grey-brown: `secondary` |
+| `--tma-info` | `#4f7f8a` | Muted teal: `info` (e.g. Refunded) |
+| `--tma-border` | `#e3d9c6` | Soft sand borders |
+
+Bootstrap mapping: `--bs-primary/-success/-warning/-danger/-secondary/-info` **and their `-rgb` versions** (needed by `text-bg-*` badges), `--bs-body-color`, `--bs-link-color(-rgb)`, alert `*-bg-subtle / *-border-subtle / *-text-emphasis`. Buttons are set explicitly through `--bs-btn-*` variables because Bootstrap 5.3 buttons read those.
+
+Badge text: Bootstrap hard-codes black text on `text-bg-info` / `text-bg-warning` with `!important`, so `custom.css` overrides those two with `!important` too (white on teal, charcoal on orange). These are the only `!important` rules on badges.
+
+`--bs-body-bg` stays **white**: Bootstrap uses it to paint inputs, tables and modals. The sand colour is applied only to `<body>`.
+
+## Font, shape, depth
+
+- Font: **Nunito** (Google Fonts, weights 400/600/700) → `--tma-font`
+- Radius: `--tma-radius` 0.75rem (cards), `--tma-radius-sm` 0.5rem (buttons, inputs, badges)
+- Shadow: `--tma-shadow` `0 2px 10px rgba(43,43,43,0.08)` (navbar, cards)
+
+## CDN extras
+
+- Bootstrap Icons 1.11.3 (`<i class="bi bi-...">`)
+- Google Font Nunito
+- Chart.js (unchanged, only on landing + admin analytics)
+
+## Bootstrap components / classes used
+
+- **Navbar:** `navbar navbar-expand-md navbar-dark`, `navbar-brand`, `navbar-toggler`, `collapse navbar-collapse`, `btn-outline-light`, `badge`, `align-self-start align-self-md-center` (role badge keeps its size in the mobile menu)
+- **Login / Register:** `card`, `row justify-content-center`, `col-12 col-md-6 col-lg-4`, `form-label`, `form-control`, `input-group` + `input-group-text`, `form-text`, `btn btn-success w-100`, `spinner-border spinner-border-sm`, `alert alert-danger / alert-success`
+
+## Custom classes (all in custom.css)
+
+| Class | Purpose |
+|-------|---------|
+| `.tma-navbar` | Forest-green navbar background + shadow |
+| `.tma-role-badge` | Translucent white badge showing the user's role |
+| `.auth-card` | Extra padding inside the login/register card |
+| `.auth-icon` | Large green icon at the top of login/register |
+| `.badge-soft` | Light-green badge (difficulty on landing) |
+| `.tma-hero` | Green gradient banner on the landing page |
+| `.tma-chart` | Fixed-height box so Chart.js resizes inside cards |
+| `.nav-tabs-scroll` | Tabs scroll sideways on small screens |
+| `.tma-toast-wrap` | Keeps toasts above other content |
+
+## Progress
+
+- [x] Step 1: theme variables, navbar, login, register
+- [ ] Step 2: landing page
+- [ ] Step 3: trekker dashboard
+- [ ] Step 4: staff dashboard
+- [ ] Step 5: admin dashboard

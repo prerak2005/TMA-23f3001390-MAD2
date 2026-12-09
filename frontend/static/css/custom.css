@@ -1,0 +1,279 @@
+/* =========================================================
+   TMA custom theme — nature / trekking
+   Every colour, font, radius and shadow comes from the
+   variables below; Bootstrap components are only restyled.
+   ========================================================= */
+
+:root {
+  /* Palette */
+  --tma-primary: #2f5d46;       /* forest green: main actions, navbar */
+  --tma-primary-dark: #234736;  /* hover / pressed green */
+  --tma-bg: #f5efe4;            /* warm sand page background */
+  --tma-surface: #ffffff;       /* cards, tables, forms */
+  --tma-text: #2b2b2b;          /* dark charcoal text */
+  --tma-muted: #6b6458;         /* secondary text */
+  --tma-accent: #d98a3d;        /* muted orange: highlight buttons/badges */
+  --tma-accent-dark: #bf7430;
+  --tma-danger: #b5483b;        /* brick red: delete / cancel */
+  --tma-danger-dark: #963a2f;
+  --tma-secondary: #7a7468;     /* neutral grey-brown */
+  --tma-info: #4f7f8a;          /* muted teal */
+  --tma-border: #e3d9c6;        /* soft sand border */
+
+  /* Font, shape, depth */
+  --tma-font: "Nunito", "Segoe UI", system-ui, sans-serif;
+  --tma-radius: 0.75rem;
+  --tma-radius-sm: 0.5rem;
+  --tma-shadow: 0 2px 10px rgba(43, 43, 43, 0.08);
+
+  /* Map Bootstrap's own variables to the palette.
+     The -rgb versions are needed by text-bg-*, bg-* and rgba() helpers. */
+  --bs-body-font-family: var(--tma-font);
+  /* Bootstrap paints inputs, tables and modals with --bs-body-bg,
+     so it stays white; the sand colour is set on <body> below. */
+  --bs-body-bg: var(--tma-surface);
+  --bs-body-color: var(--tma-text);
+  --bs-secondary-color: var(--tma-muted);
+  --bs-border-color: var(--tma-border);
+  --bs-border-radius: var(--tma-radius-sm);
+
+  --bs-primary: var(--tma-primary-dark);
+  --bs-primary-rgb: 35, 71, 54;
+  --bs-success: var(--tma-primary);
+  --bs-success-rgb: 47, 93, 70;
+  --bs-warning: var(--tma-accent);
+  --bs-warning-rgb: 217, 138, 61;
+  --bs-danger: var(--tma-danger);
+  --bs-danger-rgb: 181, 72, 59;
+  --bs-secondary: var(--tma-secondary);
+  --bs-secondary-rgb: 122, 116, 104;
+  --bs-info: var(--tma-info);
+  --bs-info-rgb: 79, 127, 138;
+
+  --bs-link-color: var(--tma-primary);
+  --bs-link-color-rgb: 47, 93, 70;
+  --bs-link-hover-color: var(--tma-primary-dark);
+  --bs-link-hover-color-rgb: 35, 71, 54;
+  --bs-focus-ring-color: rgba(47, 93, 70, 0.25);
+
+  /* Alerts use these "subtle" colours */
+  --bs-success-text-emphasis: var(--tma-primary-dark);
+  --bs-success-bg-subtle: #e3eee7;
+  --bs-success-border-subtle: #bcd5c5;
+  --bs-danger-text-emphasis: var(--tma-danger-dark);
+  --bs-danger-bg-subtle: #f6e1de;
+  --bs-danger-border-subtle: #e6b9b3;
+  --bs-warning-text-emphasis: #7a4a1c;
+  --bs-warning-bg-subtle: #f8e8d6;
+  --bs-warning-border-subtle: #edc9a2;
+}
+
+/* ---------- Base ---------- */
+body {
+  font-family: var(--tma-font);
+  background-color: var(--tma-bg);
+  color: var(--tma-text);
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-weight: 700;
+  color: var(--tma-text);
+}
+
+.text-success {
+  color: var(--tma-primary) !important;
+}
+
+/* ---------- Navbar ---------- */
+.tma-navbar {
+  background-color: var(--tma-primary);
+  box-shadow: var(--tma-shadow);
+}
+
+.tma-navbar .navbar-brand {
+  font-weight: 700;
+  letter-spacing: 0.5px;
+}
+
+.tma-role-badge {
+  background-color: rgba(255, 255, 255, 0.15);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+/* ---------- Cards ---------- */
+.card {
+  background-color: var(--tma-surface);
+  border: 1px solid var(--tma-border);
+  border-radius: var(--tma-radius);
+  box-shadow: var(--tma-shadow);
+}
+
+/* ---------- Buttons (Bootstrap 5.3 buttons read --bs-btn-* variables) ---------- */
+.btn {
+  border-radius: var(--tma-radius-sm);
+  font-weight: 600;
+}
+
+.btn-success {
+  --bs-btn-color: #ffffff;
+  --bs-btn-bg: var(--tma-primary);
+  --bs-btn-border-color: var(--tma-primary);
+  --bs-btn-hover-color: #ffffff;
+  --bs-btn-hover-bg: var(--tma-primary-dark);
+  --bs-btn-hover-border-color: var(--tma-primary-dark);
+  --bs-btn-active-color: #ffffff;
+  --bs-btn-active-bg: var(--tma-primary-dark);
+  --bs-btn-active-border-color: var(--tma-primary-dark);
+  --bs-btn-disabled-color: #ffffff;
+  --bs-btn-disabled-bg: var(--tma-primary);
+  --bs-btn-disabled-border-color: var(--tma-primary);
+}
+
+.btn-outline-success {
+  --bs-btn-color: var(--tma-primary);
+  --bs-btn-border-color: var(--tma-primary);
+  --bs-btn-hover-color: #ffffff;
+  --bs-btn-hover-bg: var(--tma-primary);
+  --bs-btn-hover-border-color: var(--tma-primary);
+  --bs-btn-active-color: #ffffff;
+  --bs-btn-active-bg: var(--tma-primary-dark);
+  --bs-btn-active-border-color: var(--tma-primary-dark);
+}
+
+.btn-outline-primary {
+  --bs-btn-color: var(--tma-primary-dark);
+  --bs-btn-border-color: var(--tma-primary-dark);
+  --bs-btn-hover-color: #ffffff;
+  --bs-btn-hover-bg: var(--tma-primary-dark);
+  --bs-btn-hover-border-color: var(--tma-primary-dark);
+  --bs-btn-active-color: #ffffff;
+  --bs-btn-active-bg: var(--tma-primary-dark);
+  --bs-btn-active-border-color: var(--tma-primary-dark);
+}
+
+.btn-warning {
+  --bs-btn-color: #ffffff;
+  --bs-btn-bg: var(--tma-accent);
+  --bs-btn-border-color: var(--tma-accent);
+  --bs-btn-hover-color: #ffffff;
+  --bs-btn-hover-bg: var(--tma-accent-dark);
+  --bs-btn-hover-border-color: var(--tma-accent-dark);
+  --bs-btn-active-color: #ffffff;
+  --bs-btn-active-bg: var(--tma-accent-dark);
+  --bs-btn-active-border-color: var(--tma-accent-dark);
+}
+
+.btn-danger {
+  --bs-btn-color: #ffffff;
+  --bs-btn-bg: var(--tma-danger);
+  --bs-btn-border-color: var(--tma-danger);
+  --bs-btn-hover-color: #ffffff;
+  --bs-btn-hover-bg: var(--tma-danger-dark);
+  --bs-btn-hover-border-color: var(--tma-danger-dark);
+  --bs-btn-active-color: #ffffff;
+  --bs-btn-active-bg: var(--tma-danger-dark);
+  --bs-btn-active-border-color: var(--tma-danger-dark);
+}
+
+.btn-outline-danger {
+  --bs-btn-color: var(--tma-danger);
+  --bs-btn-border-color: var(--tma-danger);
+  --bs-btn-hover-color: #ffffff;
+  --bs-btn-hover-bg: var(--tma-danger);
+  --bs-btn-hover-border-color: var(--tma-danger);
+  --bs-btn-active-color: #ffffff;
+  --bs-btn-active-bg: var(--tma-danger-dark);
+  --bs-btn-active-border-color: var(--tma-danger-dark);
+}
+
+.btn-outline-secondary {
+  --bs-btn-color: var(--tma-secondary);
+  --bs-btn-border-color: var(--tma-border);
+  --bs-btn-hover-color: var(--tma-text);
+  --bs-btn-hover-bg: var(--tma-bg);
+  --bs-btn-hover-border-color: var(--tma-secondary);
+  --bs-btn-active-color: var(--tma-text);
+  --bs-btn-active-bg: var(--tma-border);
+  --bs-btn-active-border-color: var(--tma-secondary);
+}
+
+/* ---------- Badges ---------- */
+.badge {
+  border-radius: var(--tma-radius-sm);
+  font-weight: 600;
+}
+
+/* Bootstrap forces black text on info/warning with !important, so we must too */
+.text-bg-info {
+  color: #ffffff !important;
+}
+
+.text-bg-warning {
+  color: var(--tma-text) !important;
+}
+
+.badge-soft {
+  background-color: rgba(47, 93, 70, 0.12);
+  color: var(--tma-primary);
+}
+
+/* ---------- Forms ---------- */
+.form-label {
+  font-weight: 600;
+  color: var(--tma-text);
+}
+
+.form-control,
+.form-select {
+  padding: 0.6rem 0.8rem;
+  border-color: var(--tma-border);
+}
+
+.form-control:focus,
+.form-select:focus {
+  border-color: var(--tma-primary);
+  box-shadow: 0 0 0 0.2rem rgba(47, 93, 70, 0.2);
+}
+
+.input-group-text {
+  background-color: var(--tma-bg);
+  border-color: var(--tma-border);
+  color: var(--tma-muted);
+}
+
+/* ---------- Login / Register ---------- */
+.auth-card .card-body {
+  padding: 2rem;
+}
+
+.auth-icon {
+  font-size: 2.5rem;
+  color: var(--tma-primary);
+}
+
+/* ---------- Tabs, toasts ---------- */
+.nav-tabs .nav-link.active {
+  color: var(--tma-primary);
+  border-bottom-color: var(--tma-primary);
+}
+
+.nav-tabs-scroll {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+}
+
+.tma-toast-wrap {
+  z-index: 1080;
+}
+
+/* ---------- Landing hero and charts ---------- */
+.tma-hero {
+  background: linear-gradient(135deg, var(--tma-primary-dark) 0%, var(--tma-primary) 100%);
+}
+
+/* Fixed height lets Chart.js resize responsively inside cards */
+.tma-chart {
+  position: relative;
+  height: 260px;
+}

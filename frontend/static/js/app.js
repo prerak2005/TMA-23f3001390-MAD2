@@ -1055,12 +1055,18 @@ createApp({
     };
   },
   template: `
-    <nav class="navbar navbar-expand-md navbar-dark bg-success">
+    <nav class="navbar navbar-expand-md navbar-dark tma-navbar">
       <div class="container">
-        <a class="navbar-brand mb-0 h1" href="#home">TMA</a>
+        <a class="navbar-brand" href="#home">
+          <i class="bi bi-signpost-split me-1"></i> TMA
+        </a>
         <div v-if="!isLoggedIn" class="ms-auto d-flex gap-2">
-          <button class="btn btn-sm btn-outline-light" @click="go('login')">Login</button>
-          <button class="btn btn-sm btn-light text-success" @click="go('register')">Register</button>
+          <button class="btn btn-sm btn-outline-light" @click="go('login')">
+            <i class="bi bi-box-arrow-in-right me-1"></i> Login
+          </button>
+          <button class="btn btn-sm btn-light" @click="go('register')">
+            <i class="bi bi-person-plus me-1"></i> Register
+          </button>
         </div>
         <button
           v-if="isLoggedIn"
@@ -1075,9 +1081,16 @@ createApp({
           <span class="navbar-toggler-icon"></span>
         </button>
         <div v-if="isLoggedIn" class="collapse navbar-collapse" id="tmaNav">
-          <div v-if="isLoggedIn" class="ms-auto d-flex flex-column flex-md-row align-items-md-center gap-2 py-2 py-md-0 text-white">
-            <span class="small">{{ name }} ({{ role }})</span>
-            <button class="btn btn-sm btn-outline-light" @click="logout">Logout</button>
+          <div class="ms-auto d-flex flex-column flex-md-row align-items-md-center gap-2 py-2 py-md-0 text-white">
+            <span>
+              <i class="bi bi-person-circle me-1"></i> {{ name }}
+            </span>
+            <span class="badge tma-role-badge text-capitalize align-self-start align-self-md-center">
+              <i class="bi me-1" :class="role === 'admin' ? 'bi-shield-lock' : role === 'staff' ? 'bi-person-badge' : 'bi-backpack'"></i>{{ role }}
+            </span>
+            <button class="btn btn-sm btn-outline-light" @click="logout">
+              <i class="bi bi-box-arrow-right me-1"></i> Logout
+            </button>
           </div>
         </div>
       </div>
@@ -1162,31 +1175,48 @@ createApp({
 
     <div v-else-if="page === 'login'" class="container py-5">
       <div class="row justify-content-center">
-        <div class="col-md-6 col-lg-5">
-          <div class="card shadow-sm">
-            <div class="card-body p-4">
-              <h1 class="h3 text-success mb-1">TMA</h1>
-              <p class="text-muted mb-4">Sign in to manage or book treks.</p>
-              <div v-if="error" class="alert alert-danger py-2">{{ error }}</div>
-              <div v-if="info" class="alert alert-success py-2">{{ info }}</div>
+        <div class="col-12 col-md-6 col-lg-4">
+          <div class="card auth-card">
+            <div class="card-body">
+              <div class="text-center mb-4">
+                <i class="bi bi-signpost-split auth-icon"></i>
+                <h1 class="h3 mt-2 mb-1">Welcome back</h1>
+                <p class="text-muted mb-0">Sign in to manage or book treks.</p>
+              </div>
+              <div v-if="error" class="alert alert-danger py-2">
+                <i class="bi bi-exclamation-triangle me-1"></i> {{ error }}
+              </div>
+              <div v-if="info" class="alert alert-success py-2">
+                <i class="bi bi-check-circle me-1"></i> {{ info }}
+              </div>
               <form @submit.prevent="doLogin" novalidate>
                 <div class="mb-3">
-                  <label class="form-label">Email</label>
-                  <input v-model="loginForm.email" type="email" class="form-control" required autocomplete="username">
+                  <label class="form-label" for="login-email">Email</label>
+                  <div class="input-group">
+                    <span class="input-group-text"><i class="bi bi-envelope"></i></span>
+                    <input id="login-email" v-model="loginForm.email" type="email" class="form-control" placeholder="you@example.com" required autocomplete="username">
+                  </div>
                 </div>
-                <div class="mb-3">
-                  <label class="form-label">Password</label>
-                  <input v-model="loginForm.password" type="password" class="form-control" required minlength="1" autocomplete="current-password">
+                <div class="mb-4">
+                  <label class="form-label" for="login-password">Password</label>
+                  <div class="input-group">
+                    <span class="input-group-text"><i class="bi bi-lock"></i></span>
+                    <input id="login-password" v-model="loginForm.password" type="password" class="form-control" placeholder="Your password" required minlength="1" autocomplete="current-password">
+                  </div>
                 </div>
-                <button class="btn btn-success w-100" :disabled="loading">
+                <button class="btn btn-success w-100 py-2" :disabled="loading">
+                  <span v-if="loading" class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
                   {{ loading ? 'Signing in...' : 'Login' }}
                 </button>
               </form>
-              <p class="mt-3 mb-0 small text-muted">
+              <hr class="my-4">
+              <p class="text-center mb-2 small text-muted">
                 New trekker?
-                <a href="#register" @click.prevent="go('register')">Register</a>
+                <a href="#register" @click.prevent="go('register')">Create an account</a>
               </p>
-              <p class="mt-2 mb-0 small"><a href="#home" @click.prevent="go('home')">&larr; Back to home</a></p>
+              <p class="text-center mb-0 small">
+                <a href="#home" @click.prevent="go('home')"><i class="bi bi-arrow-left me-1"></i>Back to home</a>
+              </p>
             </div>
           </div>
         </div>
@@ -1195,35 +1225,53 @@ createApp({
 
     <div v-else-if="page === 'register'" class="container py-5">
       <div class="row justify-content-center">
-        <div class="col-md-6 col-lg-5">
-          <div class="card shadow-sm">
-            <div class="card-body p-4">
-              <h1 class="h3 text-success mb-1">TMA</h1>
-              <p class="text-muted mb-4">Create a trekker account.</p>
-              <div v-if="error" class="alert alert-danger py-2">{{ error }}</div>
+        <div class="col-12 col-md-6 col-lg-4">
+          <div class="card auth-card">
+            <div class="card-body">
+              <div class="text-center mb-4">
+                <i class="bi bi-backpack auth-icon"></i>
+                <h1 class="h3 mt-2 mb-1">Join as a trekker</h1>
+                <p class="text-muted mb-0">Create an account to book treks.</p>
+              </div>
+              <div v-if="error" class="alert alert-danger py-2">
+                <i class="bi bi-exclamation-triangle me-1"></i> {{ error }}
+              </div>
               <form @submit.prevent="doRegister" novalidate>
                 <div class="mb-3">
-                  <label class="form-label">Name</label>
-                  <input v-model="registerForm.name" class="form-control" required>
+                  <label class="form-label" for="reg-name">Name</label>
+                  <div class="input-group">
+                    <span class="input-group-text"><i class="bi bi-person"></i></span>
+                    <input id="reg-name" v-model="registerForm.name" class="form-control" placeholder="Your full name" required>
+                  </div>
                 </div>
                 <div class="mb-3">
-                  <label class="form-label">Email</label>
-                  <input v-model="registerForm.email" type="email" class="form-control" required autocomplete="username">
+                  <label class="form-label" for="reg-email">Email</label>
+                  <div class="input-group">
+                    <span class="input-group-text"><i class="bi bi-envelope"></i></span>
+                    <input id="reg-email" v-model="registerForm.email" type="email" class="form-control" placeholder="you@example.com" required autocomplete="username">
+                  </div>
                 </div>
-                <div class="mb-3">
-                  <label class="form-label">Password</label>
-                  <input v-model="registerForm.password" type="password" class="form-control" required minlength="6" autocomplete="new-password">
+                <div class="mb-4">
+                  <label class="form-label" for="reg-password">Password</label>
+                  <div class="input-group">
+                    <span class="input-group-text"><i class="bi bi-lock"></i></span>
+                    <input id="reg-password" v-model="registerForm.password" type="password" class="form-control" placeholder="At least 6 characters" required minlength="6" autocomplete="new-password">
+                  </div>
                   <div class="form-text">At least 6 characters.</div>
                 </div>
-                <button class="btn btn-success w-100" :disabled="loading">
+                <button class="btn btn-success w-100 py-2" :disabled="loading">
+                  <span v-if="loading" class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
                   {{ loading ? 'Creating...' : 'Register' }}
                 </button>
               </form>
-              <p class="mt-3 mb-0 small text-muted">
+              <hr class="my-4">
+              <p class="text-center mb-2 small text-muted">
                 Already have an account?
                 <a href="#login" @click.prevent="go('login')">Login</a>
               </p>
-              <p class="mt-2 mb-0 small"><a href="#home" @click.prevent="go('home')">&larr; Back to home</a></p>
+              <p class="text-center mb-0 small">
+                <a href="#home" @click.prevent="go('home')"><i class="bi bi-arrow-left me-1"></i>Back to home</a>
+              </p>
             </div>
           </div>
         </div>
