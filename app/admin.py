@@ -4,7 +4,7 @@ from flask import Blueprint, jsonify, request
 from sqlalchemy import func, or_
 from sqlalchemy.orm import joinedload
 
-from app import db
+from app import analytics, db
 from app.cache import (
     cached_json,
     invalidate_prefixes,
@@ -146,6 +146,24 @@ def admin_stats():
         "treks_by_status": treks_by_status,
     }
     return cached_json("admin:stats", payload, ttl_from_config("CACHE_TTL_LISTS", 30))
+
+
+@admin_bp.get("/analytics")
+@role_required("admin")
+def admin_analytics():
+    hit = try_cached_response("admin:analytics")
+    if hit:
+        return hit
+
+    payload = {
+        "popular_treks": analytics.popular_treks(),
+        "participation_by_trek": analytics.participation_by_trek(),
+        "booking_trends": analytics.booking_trends(),
+        "monthly_participation": analytics.monthly_participation(),
+        "difficulty_breakdown": analytics.difficulty_breakdown(),
+        "payment_summary": analytics.payment_summary(),
+    }
+    return cached_json("admin:analytics", payload, ttl_from_config("CACHE_TTL_LISTS", 30))
 
 
 @admin_bp.get("/treks")

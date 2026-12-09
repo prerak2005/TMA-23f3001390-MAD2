@@ -165,5 +165,7 @@ def invalidate_trek_related():
         "admin:bookings",
         "staff:dashboard",
         "user:bookings",
+        "admin:analytics",
+        "public:stats",
     )
 

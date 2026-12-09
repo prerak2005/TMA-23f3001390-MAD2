@@ -30,6 +30,10 @@ class Config:
     CACHE_TTL_TREKS = int(os.environ.get("CACHE_TTL_TREKS", "60"))
     CACHE_TTL_LISTS = int(os.environ.get("CACHE_TTL_LISTS", "30"))
     CACHE_TTL_REPORTS = int(os.environ.get("CACHE_TTL_REPORTS", "15"))
+    CACHE_TTL_PUBLIC = int(os.environ.get("CACHE_TTL_PUBLIC", "60"))
+
+    # Simulated payment: fee = duration_days * TREK_FEE_PER_DAY (INR)
+    TREK_FEE_PER_DAY = int(os.environ.get("TREK_FEE_PER_DAY", "1500"))
 
 
 
