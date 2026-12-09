@@ -1100,73 +1100,109 @@ createApp({
 
     <div v-if="page === 'home'">
       <section class="tma-hero text-white py-5">
-        <div class="container">
-          <h1 class="display-6 fw-semibold">Find your next trail</h1>
+        <div class="container py-md-4">
+          <p class="mb-2"><i class="bi bi-signpost-split me-1"></i> Trekking Management</p>
+          <h1 class="display-6 fw-bold text-white">Find your next trail</h1>
           <p class="lead mb-4">Guided treks across the Himalayas — browse what's coming up and book a seat in minutes.</p>
-          <button class="btn btn-light text-success me-2" @click="go('register')">Join as trekker</button>
-          <button class="btn btn-outline-light" @click="go('login')">Login</button>
+          <button class="btn btn-warning btn-lg me-2 mb-2" @click="go('register')">
+            <i class="bi bi-person-plus me-1"></i> Join as trekker
+          </button>
+          <button class="btn btn-outline-light btn-lg mb-2" @click="go('login')">
+            <i class="bi bi-box-arrow-in-right me-1"></i> Login
+          </button>
         </div>
       </section>
 
       <div class="container py-4">
-        <p v-if="!publicStats" class="text-muted">Loading trekking statistics...</p>
+        <div v-if="!publicStats" class="text-center py-5">
+          <div class="spinner-border text-success" role="status"></div>
+          <p class="text-muted mt-2 mb-0">Loading trekking statistics...</p>
+        </div>
         <template v-else>
           <div class="row g-3 mb-4">
             <div class="col-6 col-md-3">
-              <div class="card text-center h-100"><div class="card-body"><div class="display-6">{{ publicStats.total_treks }}</div><div class="text-muted">Treks</div></div></div>
+              <div class="card h-100"><div class="card-body d-flex align-items-center gap-3">
+                <div class="stat-icon"><i class="bi bi-map"></i></div>
+                <div><div class="stat-number">{{ publicStats.total_treks }}</div><div class="small text-muted">Treks</div></div>
+              </div></div>
             </div>
             <div class="col-6 col-md-3">
-              <div class="card text-center h-100"><div class="card-body"><div class="display-6">{{ publicStats.open_treks }}</div><div class="text-muted">Open for booking</div></div></div>
+              <div class="card h-100"><div class="card-body d-flex align-items-center gap-3">
+                <div class="stat-icon stat-icon-accent"><i class="bi bi-door-open"></i></div>
+                <div><div class="stat-number">{{ publicStats.open_treks }}</div><div class="small text-muted">Open for booking</div></div>
+              </div></div>
             </div>
             <div class="col-6 col-md-3">
-              <div class="card text-center h-100"><div class="card-body"><div class="display-6">{{ publicStats.total_trekkers }}</div><div class="text-muted">Trekkers</div></div></div>
+              <div class="card h-100"><div class="card-body d-flex align-items-center gap-3">
+                <div class="stat-icon"><i class="bi bi-people"></i></div>
+                <div><div class="stat-number">{{ publicStats.total_trekkers }}</div><div class="small text-muted">Trekkers</div></div>
+              </div></div>
             </div>
             <div class="col-6 col-md-3">
-              <div class="card text-center h-100"><div class="card-body"><div class="display-6">{{ publicStats.completed_participations }}</div><div class="text-muted">Summits completed</div></div></div>
+              <div class="card h-100"><div class="card-body d-flex align-items-center gap-3">
+                <div class="stat-icon stat-icon-accent"><i class="bi bi-flag"></i></div>
+                <div><div class="stat-number">{{ publicStats.completed_participations }}</div><div class="small text-muted">Summits completed</div></div>
+              </div></div>
             </div>
           </div>
 
           <div class="row g-3 mb-4">
-            <div class="col-lg-6">
-              <div class="card h-100"><div class="card-body">
-                <h2 class="h6">Most popular treks</h2>
-                <div class="tma-chart"><canvas id="pub-popular"></canvas></div>
-                <p v-if="!publicStats.popular_treks.length" class="small text-muted mb-0">No bookings yet.</p>
-              </div></div>
+            <div class="col-12 col-lg-4">
+              <div class="card h-100">
+                <div class="card-header"><i class="bi bi-bar-chart me-2"></i>Most popular treks</div>
+                <div class="card-body">
+                  <div class="tma-chart"><canvas id="pub-popular"></canvas></div>
+                  <p v-if="!publicStats.popular_treks.length" class="small text-muted mb-0">No bookings yet.</p>
+                </div>
+              </div>
             </div>
-            <div class="col-lg-6">
-              <div class="card h-100"><div class="card-body">
-                <h2 class="h6">Monthly participation</h2>
-                <div class="tma-chart"><canvas id="pub-monthly"></canvas></div>
-              </div></div>
+            <div class="col-12 col-lg-4">
+              <div class="card h-100">
+                <div class="card-header"><i class="bi bi-graph-up me-2"></i>Monthly participation</div>
+                <div class="card-body">
+                  <div class="tma-chart"><canvas id="pub-monthly"></canvas></div>
+                </div>
+              </div>
+            </div>
+            <div class="col-12 col-lg-4">
+              <div class="card h-100">
+                <div class="card-header"><i class="bi bi-pie-chart me-2"></i>Treks by difficulty</div>
+                <div class="card-body">
+                  <div class="tma-chart"><canvas id="pub-difficulty"></canvas></div>
+                </div>
+              </div>
             </div>
           </div>
 
+          <h2 class="h5 mb-3"><i class="bi bi-calendar-event me-2"></i>Upcoming treks</h2>
           <div class="row g-3">
-            <div class="col-lg-4">
-              <div class="card h-100"><div class="card-body">
-                <h2 class="h6">Treks by difficulty</h2>
-                <div class="tma-chart"><canvas id="pub-difficulty"></canvas></div>
-              </div></div>
-            </div>
-            <div class="col-lg-8">
-              <h2 class="h6">Upcoming treks</h2>
-              <div class="row g-3">
-                <div class="col-md-6" v-for="t in publicStats.upcoming_treks" :key="t.id">
-                  <div class="card h-100"><div class="card-body">
-                    <div class="d-flex justify-content-between">
-                      <h3 class="h6 mb-1">{{ t.name }}</h3>
-                      <span class="badge badge-soft">{{ t.difficulty }}</span>
-                    </div>
-                    <div class="small text-muted mb-2">{{ t.location }} · {{ t.duration_days }} days · starts {{ t.start_date }}</div>
-                    <div class="d-flex justify-content-between align-items-center">
-                      <span class="small">{{ t.available_slots }} slots · {{ formatInr(t.fee) }}</span>
-                      <button class="btn btn-sm btn-success" @click="go('login')">Login to book</button>
-                    </div>
-                  </div></div>
+            <div class="col-12 col-md-6 col-lg-4" v-for="t in publicStats.upcoming_treks" :key="t.id">
+              <div class="card h-100">
+                <div class="card-body">
+                  <div class="d-flex justify-content-between align-items-start mb-2">
+                    <h3 class="h6 mb-0">{{ t.name }}</h3>
+                    <span class="badge" :class="'badge-' + t.difficulty.toLowerCase()">{{ t.difficulty }}</span>
+                  </div>
+                  <ul class="list-unstyled small text-muted mb-0">
+                    <li><i class="bi bi-geo-alt me-1"></i>{{ t.location }}</li>
+                    <li><i class="bi bi-calendar3 me-1"></i>Starts {{ t.start_date }}</li>
+                    <li><i class="bi bi-clock me-1"></i>{{ t.duration_days }} days</li>
+                    <li><i class="bi bi-people me-1"></i>{{ t.available_slots }} slots left</li>
+                  </ul>
                 </div>
-                <p v-if="!publicStats.upcoming_treks.length" class="text-muted">No upcoming open treks right now.</p>
+                <div class="card-footer d-flex justify-content-between align-items-center">
+                  <span class="fw-bold">{{ formatInr(t.fee) }}</span>
+                  <button class="btn btn-sm btn-success" @click="go('login')">
+                    <i class="bi bi-box-arrow-in-right me-1"></i> Login to book
+                  </button>
+                </div>
               </div>
+            </div>
+          </div>
+          <div v-if="!publicStats.upcoming_treks.length" class="card">
+            <div class="empty-state">
+              <i class="bi bi-compass"></i>
+              <p class="mt-2 mb-0">No upcoming treks right now. Check back soon for new trails!</p>
             </div>
           </div>
         </template>

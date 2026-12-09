@@ -39,6 +39,7 @@ Badge text: Bootstrap hard-codes black text on `text-bg-info` / `text-bg-warning
 ## Bootstrap components / classes used
 
 - **Navbar:** `navbar navbar-expand-md navbar-dark`, `navbar-brand`, `navbar-toggler`, `collapse navbar-collapse`, `btn-outline-light`, `badge`, `align-self-start align-self-md-center` (role badge keeps its size in the mobile menu)
+- **Landing page:** hero `section` + `btn-warning btn-lg` (accent CTA), `spinner-border` while loading, stat cards (`card` + `d-flex align-items-center gap-3`), chart cards with `card-header`, trek card grid `col-12 col-md-6 col-lg-4` with `card-footer`, `list-unstyled` for trek details
 - **Login / Register:** `card`, `row justify-content-center`, `col-12 col-md-6 col-lg-4`, `form-label`, `form-control`, `input-group` + `input-group-text`, `form-text`, `btn btn-success w-100`, `spinner-border spinner-border-sm`, `alert alert-danger / alert-success`
 
 ## Custom classes (all in custom.css)
@@ -49,7 +50,11 @@ Badge text: Bootstrap hard-codes black text on `text-bg-info` / `text-bg-warning
 | `.tma-role-badge` | Translucent white badge showing the user's role |
 | `.auth-card` | Extra padding inside the login/register card |
 | `.auth-icon` | Large green icon at the top of login/register |
-| `.badge-soft` | Light-green badge (difficulty on landing) |
+| `.stat-icon` / `.stat-icon-accent` | Round tinted icon on a stat card (green / orange) |
+| `.stat-number` | Big bold number on a stat card |
+| `.empty-state` | Centred friendly message + large faded icon when a list is empty |
+| `.badge-easy` / `.badge-moderate` / `.badge-hard` | Difficulty badges: green / orange / red. Template picks one with `'badge-' + t.difficulty.toLowerCase()` |
+| `.badge-soft` | Light-green badge (the "Approved" trek status from `statusBadgeClass`) |
 | `.tma-hero` | Green gradient banner on the landing page |
 | `.tma-chart` | Fixed-height box so Chart.js resizes inside cards |
 | `.nav-tabs-scroll` | Tabs scroll sideways on small screens |
@@ -58,7 +63,7 @@ Badge text: Bootstrap hard-codes black text on `text-bg-info` / `text-bg-warning
 ## Progress
 
 - [x] Step 1: theme variables, navbar, login, register
-- [ ] Step 2: landing page
+- [x] Step 2: landing page
 - [ ] Step 3: trekker dashboard
 - [ ] Step 4: staff dashboard
 - [ ] Step 5: admin dashboard
