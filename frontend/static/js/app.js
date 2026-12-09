@@ -1315,226 +1315,306 @@ createApp({
     </div>
 
     <div v-else-if="page === 'admin'" class="container py-4">
-      <h1 class="h3 mb-3">Admin dashboard</h1>
-      <p v-if="me" class="text-muted">Signed in as <strong>{{ me.name }}</strong> &lt;{{ me.email }}&gt;</p>
-      <div v-if="adminError" class="alert alert-danger py-2">{{ adminError }}</div>
-      <div v-if="adminInfo" class="alert alert-success py-2">{{ adminInfo }}</div>
-      <p v-if="adminLoading" class="text-muted">Loading admin data...</p>
+      <div class="mb-4">
+        <h1 class="h3 mb-1"><i class="bi bi-shield-lock me-2 text-success"></i>Admin dashboard</h1>
+        <p v-if="me" class="text-muted mb-0">Welcome, <strong>{{ me.name }}</strong> · {{ me.email }}</p>
+      </div>
+      <div v-if="adminError" class="alert alert-danger py-2">
+        <i class="bi bi-exclamation-triangle me-1"></i> {{ adminError }}
+      </div>
+      <div v-if="adminInfo" class="alert alert-success py-2">
+        <i class="bi bi-check-circle me-1"></i> {{ adminInfo }}
+      </div>
+      <div v-if="adminLoading" class="d-flex align-items-center gap-2 text-muted mb-3">
+        <div class="spinner-border spinner-border-sm text-success" role="status"></div> Loading admin data...
+      </div>
 
       <ul class="nav nav-tabs nav-tabs-scroll mb-3">
         <li class="nav-item">
-          <button class="nav-link" :class="{ active: adminTab === 'overview' }" @click="adminTab = 'overview'">Overview</button>
+          <button class="nav-link" :class="{ active: adminTab === 'overview' }" @click="adminTab = 'overview'"><i class="bi bi-speedometer2 me-1"></i>Overview</button>
         </li>
         <li class="nav-item">
-          <button class="nav-link" :class="{ active: adminTab === 'analytics' }" @click="adminTab = 'analytics'">Analytics</button>
+          <button class="nav-link" :class="{ active: adminTab === 'analytics' }" @click="adminTab = 'analytics'"><i class="bi bi-graph-up-arrow me-1"></i>Analytics</button>
         </li>
         <li class="nav-item">
-          <button class="nav-link" :class="{ active: adminTab === 'treks' }" @click="adminTab = 'treks'">Treks</button>
+          <button class="nav-link" :class="{ active: adminTab === 'treks' }" @click="adminTab = 'treks'"><i class="bi bi-map me-1"></i>Treks</button>
         </li>
         <li class="nav-item">
-          <button class="nav-link" :class="{ active: adminTab === 'staff' }" @click="adminTab = 'staff'">Staff</button>
+          <button class="nav-link" :class="{ active: adminTab === 'staff' }" @click="adminTab = 'staff'"><i class="bi bi-person-badge me-1"></i>Staff</button>
         </li>
         <li class="nav-item">
-          <button class="nav-link" :class="{ active: adminTab === 'users' }" @click="adminTab = 'users'">Users</button>
+          <button class="nav-link" :class="{ active: adminTab === 'users' }" @click="adminTab = 'users'"><i class="bi bi-people me-1"></i>Users</button>
         </li>
         <li class="nav-item">
-          <button class="nav-link" :class="{ active: adminTab === 'bookings' }" @click="adminTab = 'bookings'">Bookings</button>
+          <button class="nav-link" :class="{ active: adminTab === 'bookings' }" @click="adminTab = 'bookings'"><i class="bi bi-ticket-perforated me-1"></i>Bookings</button>
         </li>
       </ul>
 
       <div v-if="adminTab === 'overview'">
-        <div class="row g-3" v-if="stats">
+        <div class="row g-3 mb-4" v-if="stats">
           <div class="col-6 col-md-3">
-            <div class="card text-center"><div class="card-body"><div class="display-6">{{ stats.total_treks }}</div><div>Treks</div></div></div>
+            <div class="card h-100"><div class="card-body d-flex align-items-center gap-3">
+              <div class="stat-icon"><i class="bi bi-map"></i></div>
+              <div><div class="stat-number">{{ stats.total_treks }}</div><div class="small text-muted">Treks</div></div>
+            </div></div>
           </div>
           <div class="col-6 col-md-3">
-            <div class="card text-center"><div class="card-body"><div class="display-6">{{ stats.total_users }}</div><div>Users</div></div></div>
+            <div class="card h-100"><div class="card-body d-flex align-items-center gap-3">
+              <div class="stat-icon stat-icon-accent"><i class="bi bi-people"></i></div>
+              <div><div class="stat-number">{{ stats.total_users }}</div><div class="small text-muted">Trekkers</div></div>
+            </div></div>
           </div>
           <div class="col-6 col-md-3">
-            <div class="card text-center"><div class="card-body"><div class="display-6">{{ stats.total_staff }}</div><div>Staff</div></div></div>
+            <div class="card h-100"><div class="card-body d-flex align-items-center gap-3">
+              <div class="stat-icon"><i class="bi bi-person-badge"></i></div>
+              <div><div class="stat-number">{{ stats.total_staff }}</div><div class="small text-muted">Staff</div></div>
+            </div></div>
           </div>
           <div class="col-6 col-md-3">
-            <div class="card text-center"><div class="card-body"><div class="display-6">{{ stats.total_bookings }}</div><div>Bookings</div></div></div>
+            <div class="card h-100"><div class="card-body d-flex align-items-center gap-3">
+              <div class="stat-icon stat-icon-accent"><i class="bi bi-ticket-perforated"></i></div>
+              <div><div class="stat-number">{{ stats.total_bookings }}</div><div class="small text-muted">Bookings</div></div>
+            </div></div>
           </div>
         </div>
-        <p v-else-if="adminLoading" class="text-muted">Loading overview...</p>
-        <p v-else class="text-muted">No stats yet. Click Refresh.</p>
-        <div class="card mt-3" v-if="stats">
-          <div class="card-body">
-            <h2 class="h6">Treks by status</h2>
-            <ul class="mb-0 list-unstyled" v-if="Object.keys(stats.treks_by_status || {}).length">
-              <li v-for="(count, status) in stats.treks_by_status" :key="status" class="mb-1">
-                <span class="badge" :class="statusBadgeClass(status)">{{ status }}</span>
-                <span class="ms-2">{{ count }}</span>
-              </li>
-            </ul>
-            <p class="text-muted mb-0" v-else>No treks yet.</p>
+        <div v-else-if="adminLoading" class="text-center py-5">
+          <div class="spinner-border text-success" role="status"></div>
+          <p class="text-muted mt-2 mb-0">Loading overview...</p>
+        </div>
+        <div v-else class="card mb-4">
+          <div class="empty-state">
+            <i class="bi bi-speedometer2"></i>
+            <p class="mt-2 mb-0">No stats yet. Click Refresh to load them.</p>
           </div>
         </div>
-        <div class="card mt-3">
-          <div class="card-body">
-            <div class="d-flex justify-content-between align-items-center mb-2">
-              <h2 class="h6 mb-0">Monthly activity reports</h2>
-              <button class="btn btn-sm btn-success" @click="runMonthlyReport">Generate this month</button>
+
+        <div class="row g-3">
+          <div class="col-12 col-lg-5" v-if="stats">
+            <div class="card h-100">
+              <div class="card-header"><i class="bi bi-tags me-2"></i>Treks by status</div>
+              <div class="card-body">
+                <div class="d-flex flex-wrap gap-2" v-if="Object.keys(stats.treks_by_status || {}).length">
+                  <span v-for="(count, status) in stats.treks_by_status" :key="status" class="badge fs-6" :class="statusBadgeClass(status)">
+                    {{ status }} · {{ count }}
+                  </span>
+                </div>
+                <p class="text-muted mb-0" v-else>No treks yet.</p>
+              </div>
             </div>
-            <ul class="mb-0" v-if="adminReports.length">
-              <li v-for="f in adminReports" :key="f.name">
-                {{ f.name }}
-                <button class="btn btn-link btn-sm p-0 ms-2" @click="downloadAdminReport(f.name)">Download</button>
-              </li>
-            </ul>
-            <p class="text-muted mb-0" v-else>No reports yet.</p>
+          </div>
+          <div class="col-12" :class="{ 'col-lg-7': stats }">
+            <div class="card h-100 overflow-hidden">
+              <div class="card-header d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-file-earmark-bar-graph me-2"></i>Monthly activity reports</span>
+                <button class="btn btn-sm btn-success" @click="runMonthlyReport">
+                  <i class="bi bi-plus-circle me-1"></i> Generate this month
+                </button>
+              </div>
+              <ul class="list-group list-group-flush" v-if="adminReports.length">
+                <li v-for="f in adminReports" :key="f.name" class="list-group-item d-flex justify-content-between align-items-center">
+                  <span class="small"><i class="bi bi-file-earmark-text me-2 text-muted"></i>{{ f.name }}</span>
+                  <button class="btn btn-sm btn-outline-success" @click="downloadAdminReport(f.name)">
+                    <i class="bi bi-download me-1"></i> Download
+                  </button>
+                </li>
+              </ul>
+              <div v-else class="empty-state">
+                <i class="bi bi-file-earmark-bar-graph"></i>
+                <p class="mt-2 mb-0">No reports yet. Generate this month's report to get started.</p>
+              </div>
+            </div>
           </div>
         </div>
-        <button class="btn btn-outline-success btn-sm mt-3" @click="loadAdminData">Refresh</button>
+        <button class="btn btn-outline-success btn-sm mt-3" @click="loadAdminData">
+          <i class="bi bi-arrow-clockwise me-1"></i> Refresh
+        </button>
       </div>
 
       <div v-else-if="adminTab === 'analytics'">
-        <p v-if="!analytics" class="text-muted">Loading analytics...</p>
+        <div v-if="!analytics" class="text-center py-5">
+          <div class="spinner-border text-success" role="status"></div>
+          <p class="text-muted mt-2 mb-0">Loading analytics...</p>
+        </div>
         <template v-else>
-          <div class="row g-3 mb-3">
+          <div class="row g-3 mb-4">
             <div class="col-6 col-md-3">
-              <div class="card text-center h-100"><div class="card-body"><div class="h3 mb-0">{{ formatInr(analytics.payment_summary.revenue) }}</div><div class="small text-muted">Simulated revenue</div></div></div>
+              <div class="card h-100"><div class="card-body d-flex align-items-center gap-3">
+                <div class="stat-icon"><i class="bi bi-currency-rupee"></i></div>
+                <div><div class="stat-number">{{ formatInr(analytics.payment_summary.revenue) }}</div><div class="small text-muted">Simulated revenue</div></div>
+              </div></div>
             </div>
             <div class="col-6 col-md-3">
-              <div class="card text-center h-100"><div class="card-body"><div class="h3 mb-0">{{ analytics.payment_summary.paid }}</div><div class="small text-muted">Paid bookings</div></div></div>
+              <div class="card h-100"><div class="card-body d-flex align-items-center gap-3">
+                <div class="stat-icon"><i class="bi bi-check-circle"></i></div>
+                <div><div class="stat-number">{{ analytics.payment_summary.paid }}</div><div class="small text-muted">Paid bookings</div></div>
+              </div></div>
             </div>
             <div class="col-6 col-md-3">
-              <div class="card text-center h-100"><div class="card-body"><div class="h3 mb-0">{{ analytics.payment_summary.pending }}</div><div class="small text-muted">Payment pending</div></div></div>
+              <div class="card h-100"><div class="card-body d-flex align-items-center gap-3">
+                <div class="stat-icon stat-icon-accent"><i class="bi bi-hourglass-split"></i></div>
+                <div><div class="stat-number">{{ analytics.payment_summary.pending }}</div><div class="small text-muted">Payment pending</div></div>
+              </div></div>
             </div>
             <div class="col-6 col-md-3">
-              <div class="card text-center h-100"><div class="card-body"><div class="h3 mb-0">{{ analytics.payment_summary.refunded }}</div><div class="small text-muted">Refunded</div></div></div>
+              <div class="card h-100"><div class="card-body d-flex align-items-center gap-3">
+                <div class="stat-icon stat-icon-accent"><i class="bi bi-arrow-counterclockwise"></i></div>
+                <div><div class="stat-number">{{ analytics.payment_summary.refunded }}</div><div class="small text-muted">Refunded</div></div>
+              </div></div>
             </div>
           </div>
           <div class="row g-3">
-            <div class="col-lg-6">
-              <div class="card h-100"><div class="card-body">
-                <h2 class="h6">Most popular treks</h2>
-                <div class="tma-chart"><canvas id="adm-popular"></canvas></div>
-              </div></div>
+            <div class="col-12 col-lg-6">
+              <div class="card h-100">
+                <div class="card-header"><i class="bi bi-bar-chart me-2"></i>Most popular treks</div>
+                <div class="card-body"><div class="tma-chart"><canvas id="adm-popular"></canvas></div></div>
+              </div>
             </div>
-            <div class="col-lg-6">
-              <div class="card h-100"><div class="card-body">
-                <h2 class="h6">Participation by trek</h2>
-                <div class="tma-chart"><canvas id="adm-participation"></canvas></div>
-              </div></div>
+            <div class="col-12 col-lg-6">
+              <div class="card h-100">
+                <div class="card-header"><i class="bi bi-people me-2"></i>Participation by trek</div>
+                <div class="card-body"><div class="tma-chart"><canvas id="adm-participation"></canvas></div></div>
+              </div>
             </div>
-            <div class="col-lg-6">
-              <div class="card h-100"><div class="card-body">
-                <h2 class="h6">Booking trends (12 months)</h2>
-                <div class="tma-chart"><canvas id="adm-trends"></canvas></div>
-              </div></div>
+            <div class="col-12 col-lg-6">
+              <div class="card h-100">
+                <div class="card-header"><i class="bi bi-activity me-2"></i>Booking trends (12 months)</div>
+                <div class="card-body"><div class="tma-chart"><canvas id="adm-trends"></canvas></div></div>
+              </div>
             </div>
-            <div class="col-lg-6">
-              <div class="card h-100"><div class="card-body">
-                <h2 class="h6">Monthly participation</h2>
-                <div class="tma-chart"><canvas id="adm-monthly"></canvas></div>
-              </div></div>
+            <div class="col-12 col-lg-6">
+              <div class="card h-100">
+                <div class="card-header"><i class="bi bi-graph-up me-2"></i>Monthly participation</div>
+                <div class="card-body"><div class="tma-chart"><canvas id="adm-monthly"></canvas></div></div>
+              </div>
             </div>
           </div>
         </template>
-        <button class="btn btn-outline-success btn-sm mt-3" @click="loadAdminAnalytics">Refresh</button>
+        <button class="btn btn-outline-success btn-sm mt-3" @click="loadAdminAnalytics">
+          <i class="bi bi-arrow-clockwise me-1"></i> Refresh
+        </button>
       </div>
 
       <div v-else-if="adminTab === 'treks'">
         <div class="row g-3">
-          <div class="col-lg-5">
+          <div class="col-12 col-lg-5">
             <div class="card">
+              <div class="card-header">
+                <i class="bi me-2" :class="trekForm.id ? 'bi-pencil-square' : 'bi-plus-circle'"></i>{{ trekForm.id ? 'Edit trek' : 'Create trek' }}
+              </div>
               <div class="card-body">
-                <h2 class="h5">{{ trekForm.id ? 'Edit trek' : 'Create trek' }}</h2>
                 <form @submit.prevent="saveTrek">
-                  <div class="mb-2">
-                    <label class="form-label">Name</label>
-                    <input v-model="trekForm.name" class="form-control" required>
+                  <div class="mb-3">
+                    <label class="form-label" for="t-name">Name</label>
+                    <input id="t-name" v-model="trekForm.name" class="form-control" required>
                   </div>
-                  <div class="mb-2">
-                    <label class="form-label">Location</label>
-                    <input v-model="trekForm.location" class="form-control" required>
+                  <div class="mb-3">
+                    <label class="form-label" for="t-location">Location</label>
+                    <div class="input-group">
+                      <span class="input-group-text"><i class="bi bi-geo-alt"></i></span>
+                      <input id="t-location" v-model="trekForm.location" class="form-control" required>
+                    </div>
                   </div>
-                  <div class="mb-2">
-                    <label class="form-label">Difficulty</label>
-                    <select v-model="trekForm.difficulty" class="form-select" required>
-                      <option>Easy</option>
-                      <option>Moderate</option>
-                      <option>Hard</option>
-                    </select>
+                  <div class="row g-2">
+                    <div class="col-6 mb-3">
+                      <label class="form-label" for="t-difficulty">Difficulty</label>
+                      <select id="t-difficulty" v-model="trekForm.difficulty" class="form-select" required>
+                        <option>Easy</option>
+                        <option>Moderate</option>
+                        <option>Hard</option>
+                      </select>
+                    </div>
+                    <div class="col-6 mb-3">
+                      <label class="form-label" for="t-status">Status</label>
+                      <select id="t-status" v-model="trekForm.status" class="form-select" required>
+                        <option>Pending</option>
+                        <option>Approved</option>
+                        <option>Open</option>
+                        <option>Closed</option>
+                        <option>Ongoing</option>
+                        <option>Completed</option>
+                      </select>
+                    </div>
+                    <div class="col-6 mb-3">
+                      <label class="form-label" for="t-days">Duration (days)</label>
+                      <input id="t-days" v-model.number="trekForm.duration_days" type="number" min="1" class="form-control" required>
+                    </div>
+                    <div class="col-6 mb-3">
+                      <label class="form-label" for="t-slots">Available slots</label>
+                      <input id="t-slots" v-model.number="trekForm.available_slots" type="number" min="0" class="form-control" required>
+                    </div>
+                    <div class="col-6 mb-3">
+                      <label class="form-label" for="t-start">Start date</label>
+                      <input id="t-start" v-model="trekForm.start_date" type="date" class="form-control">
+                    </div>
+                    <div class="col-6 mb-3">
+                      <label class="form-label" for="t-end">End date</label>
+                      <input id="t-end" v-model="trekForm.end_date" type="date" class="form-control">
+                    </div>
                   </div>
-                  <div class="mb-2">
-                    <label class="form-label">Duration (days)</label>
-                    <input v-model.number="trekForm.duration_days" type="number" min="1" class="form-control" required>
-                  </div>
-                  <div class="mb-2">
-                    <label class="form-label">Available slots</label>
-                    <input v-model.number="trekForm.available_slots" type="number" min="0" class="form-control" required>
-                  </div>
-                  <div class="mb-2">
-                    <label class="form-label">Status</label>
-                    <select v-model="trekForm.status" class="form-select" required>
-                      <option>Pending</option>
-                      <option>Approved</option>
-                      <option>Open</option>
-                      <option>Closed</option>
-                      <option>Ongoing</option>
-                      <option>Completed</option>
-                    </select>
-                  </div>
-                  <div class="mb-2">
-                    <label class="form-label">Assign staff</label>
-                    <select v-model="trekForm.assigned_staff_id" class="form-select">
+                  <div class="mb-3">
+                    <label class="form-label" for="t-staff">Assign staff</label>
+                    <select id="t-staff" v-model="trekForm.assigned_staff_id" class="form-select">
                       <option value="">None</option>
                       <option v-for="s in staffList" :key="s.id" :value="s.id">{{ s.name }} ({{ s.email }})</option>
                     </select>
                   </div>
-                  <div class="mb-2">
-                    <label class="form-label">Description</label>
-                    <textarea v-model="trekForm.description" class="form-control" rows="2"></textarea>
-                  </div>
-                  <div class="row">
-                    <div class="col mb-2">
-                      <label class="form-label">Start date</label>
-                      <input v-model="trekForm.start_date" type="date" class="form-control">
-                    </div>
-                    <div class="col mb-2">
-                      <label class="form-label">End date</label>
-                      <input v-model="trekForm.end_date" type="date" class="form-control">
-                    </div>
+                  <div class="mb-4">
+                    <label class="form-label" for="t-desc">Description</label>
+                    <textarea id="t-desc" v-model="trekForm.description" class="form-control" rows="2"></textarea>
                   </div>
                   <button class="btn btn-success me-2" type="submit" :disabled="saving">
-                    {{ saving ? 'Saving...' : 'Save' }}
+                    <span v-if="saving" class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
+                    <i v-else class="bi bi-check-lg me-1"></i>{{ saving ? 'Saving...' : 'Save' }}
                   </button>
-                  <button class="btn btn-outline-secondary" type="button" @click="resetTrekForm">Clear</button>
+                  <button class="btn btn-outline-secondary" type="button" @click="resetTrekForm">
+                    <i class="bi bi-eraser me-1"></i> Clear
+                  </button>
                 </form>
               </div>
             </div>
           </div>
-          <div class="col-lg-7">
-            <div class="input-group mb-3">
-              <input v-model="trekSearch" class="form-control" placeholder="Search treks by name, location, or id">
-              <button class="btn btn-outline-success" @click="loadAdminData">Search</button>
-            </div>
-            <div class="table-responsive">
-              <table class="table table-sm table-striped align-middle">
-                <thead>
-                  <tr>
-                    <th>ID</th><th>Name</th><th>Status</th><th>Staff</th><th></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr v-for="t in treks" :key="t.id">
-                    <td>{{ t.id }}</td>
-                    <td>{{ t.name }}<div class="small text-muted">{{ t.location }} · {{ t.difficulty }}</div></td>
-                    <td><span class="badge" :class="statusBadgeClass(t.status)">{{ t.status }}</span></td>
-                    <td>{{ t.assigned_staff_name || '-' }}</td>
-                    <td class="text-nowrap">
-                      <button class="btn btn-sm btn-outline-primary" @click="editTrek(t)">Edit</button>
-                      <button class="btn btn-sm btn-outline-danger" @click="deleteTrek(t.id)">Delete</button>
-                    </td>
-                  </tr>
-                  <tr v-if="!treks.length">
-                    <td colspan="5" class="text-muted">No treks yet. Create one on the left.</td>
-                  </tr>
-                </tbody>
-              </table>
+          <div class="col-12 col-lg-7">
+            <div class="card overflow-hidden">
+              <div class="card-header"><i class="bi bi-map me-2"></i>All treks</div>
+              <div class="card-body border-bottom">
+                <div class="input-group">
+                  <span class="input-group-text"><i class="bi bi-search"></i></span>
+                  <input v-model="trekSearch" class="form-control" placeholder="Search treks by name, location, or id">
+                  <button class="btn btn-outline-success" @click="loadAdminData">Search</button>
+                </div>
+              </div>
+              <div v-if="treks.length" class="table-responsive">
+                <table class="table table-hover align-middle">
+                  <thead>
+                    <tr>
+                      <th>Trek</th><th>Difficulty</th><th>Status</th><th>Staff</th><th class="text-end">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr v-for="t in treks" :key="t.id">
+                      <td>
+                        <div class="fw-semibold">{{ t.name }}</div>
+                        <div class="small text-muted"><i class="bi bi-geo-alt me-1"></i>{{ t.location }} · #{{ t.id }}</div>
+                      </td>
+                      <td><span class="badge" :class="'badge-' + t.difficulty.toLowerCase()">{{ t.difficulty }}</span></td>
+                      <td><span class="badge" :class="statusBadgeClass(t.status)">{{ t.status }}</span></td>
+                      <td class="small">{{ t.assigned_staff_name || '-' }}</td>
+                      <td class="text-end text-nowrap">
+                        <button class="btn btn-sm btn-outline-primary me-1" @click="editTrek(t)">
+                          <i class="bi bi-pencil-square me-1"></i>Edit
+                        </button>
+                        <button class="btn btn-sm btn-outline-danger" @click="deleteTrek(t.id)">
+                          <i class="bi bi-trash me-1"></i>Delete
+                        </button>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <div v-else class="empty-state">
+                <i class="bi bi-map"></i>
+                <p class="mt-2 mb-0">No treks yet. Create one using the form.</p>
+              </div>
             </div>
           </div>
         </div>
@@ -1542,151 +1622,193 @@ createApp({
 
       <div v-else-if="adminTab === 'staff'">
         <div class="row g-3">
-          <div class="col-lg-4">
+          <div class="col-12 col-lg-4">
             <div class="card">
+              <div class="card-header"><i class="bi bi-person-plus me-2"></i>Add staff</div>
               <div class="card-body">
-                <h2 class="h5">Add staff</h2>
                 <form @submit.prevent="createStaff">
-                  <div class="mb-2">
-                    <label class="form-label">Name</label>
-                    <input v-model="staffForm.name" class="form-control" required>
+                  <div class="mb-3">
+                    <label class="form-label" for="st-name">Name</label>
+                    <input id="st-name" v-model="staffForm.name" class="form-control" required>
                   </div>
-                  <div class="mb-2">
-                    <label class="form-label">Email</label>
-                    <input v-model="staffForm.email" type="email" class="form-control" required>
+                  <div class="mb-3">
+                    <label class="form-label" for="st-email">Email</label>
+                    <div class="input-group">
+                      <span class="input-group-text"><i class="bi bi-envelope"></i></span>
+                      <input id="st-email" v-model="staffForm.email" type="email" autocomplete="off" class="form-control" required>
+                    </div>
                   </div>
-                  <div class="mb-2">
-                    <label class="form-label">Password</label>
-                    <input v-model="staffForm.password" type="password" class="form-control" required minlength="6">
+                  <div class="mb-3">
+                    <label class="form-label" for="st-password">Password</label>
+                    <div class="input-group">
+                      <span class="input-group-text"><i class="bi bi-lock"></i></span>
+                      <input id="st-password" v-model="staffForm.password" type="password" autocomplete="new-password" class="form-control" required minlength="6">
+                    </div>
                     <div class="form-text">At least 6 characters.</div>
                   </div>
-                  <div class="mb-2">
-                    <label class="form-label">Phone</label>
-                    <input v-model="staffForm.phone" class="form-control">
+                  <div class="mb-3">
+                    <label class="form-label" for="st-phone">Phone</label>
+                    <input id="st-phone" v-model="staffForm.phone" type="tel" class="form-control">
                   </div>
-                  <div class="mb-2">
-                    <label class="form-label">Contact details</label>
-                    <input v-model="staffForm.contact_details" class="form-control">
+                  <div class="mb-4">
+                    <label class="form-label" for="st-contact">Contact details</label>
+                    <input id="st-contact" v-model="staffForm.contact_details" class="form-control">
                   </div>
-                  <button class="btn btn-success" type="submit" :disabled="saving">
-                    {{ saving ? 'Creating...' : 'Create staff' }}
+                  <button class="btn btn-success w-100" type="submit" :disabled="saving">
+                    <span v-if="saving" class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
+                    <i v-else class="bi bi-person-plus me-1"></i>{{ saving ? 'Creating...' : 'Create staff' }}
                   </button>
                 </form>
               </div>
             </div>
           </div>
-          <div class="col-lg-8">
-            <div class="input-group mb-3">
-              <input v-model="staffSearch" class="form-control" placeholder="Search staff by name, email, or id">
-              <button class="btn btn-outline-success" @click="loadAdminData">Search</button>
-            </div>
-            <div class="table-responsive">
-              <table class="table table-sm table-striped align-middle">
-                <thead>
-                  <tr><th>ID</th><th>Name</th><th>Status</th><th></th></tr>
-                </thead>
-                <tbody>
-                  <tr v-for="s in staffList" :key="s.id">
-                    <td>{{ s.id }}</td>
-                    <td>{{ s.name }}<div class="small text-muted">{{ s.email }}</div></td>
-                    <td>
-                      <span v-if="s.is_blacklisted" class="badge text-bg-danger">Blacklisted</span>
-                      <span v-else-if="!s.is_active" class="badge text-bg-secondary">Inactive</span>
-                      <span v-else class="badge text-bg-success">Active</span>
-                    </td>
-                    <td class="text-nowrap">
-                      <button class="btn btn-sm btn-outline-secondary" @click="patchStaff(s.id, { is_active: !s.is_active })">
-                        {{ s.is_active ? 'Deactivate' : 'Activate' }}
-                      </button>
-                      <button class="btn btn-sm btn-outline-danger" @click="patchStaff(s.id, { is_blacklisted: !s.is_blacklisted })">
-                        {{ s.is_blacklisted ? 'Unblacklist' : 'Blacklist' }}
-                      </button>
-                    </td>
-                  </tr>
-                  <tr v-if="!staffList.length">
-                    <td colspan="4" class="text-muted">No staff yet. Add one on the left.</td>
-                  </tr>
-                </tbody>
-              </table>
+          <div class="col-12 col-lg-8">
+            <div class="card overflow-hidden">
+              <div class="card-header"><i class="bi bi-person-badge me-2"></i>Staff members</div>
+              <div class="card-body border-bottom">
+                <div class="input-group">
+                  <span class="input-group-text"><i class="bi bi-search"></i></span>
+                  <input v-model="staffSearch" class="form-control" placeholder="Search staff by name, email, or id">
+                  <button class="btn btn-outline-success" @click="loadAdminData">Search</button>
+                </div>
+              </div>
+              <div v-if="staffList.length" class="table-responsive">
+                <table class="table table-hover align-middle">
+                  <thead>
+                    <tr><th>Staff</th><th>Status</th><th class="text-end">Actions</th></tr>
+                  </thead>
+                  <tbody>
+                    <tr v-for="s in staffList" :key="s.id">
+                      <td>
+                        <div class="fw-semibold">{{ s.name }}</div>
+                        <div class="small text-muted">{{ s.email }} · #{{ s.id }}</div>
+                      </td>
+                      <td>
+                        <span v-if="s.is_blacklisted" class="badge text-bg-danger">Blacklisted</span>
+                        <span v-else-if="!s.is_active" class="badge text-bg-secondary">Inactive</span>
+                        <span v-else class="badge text-bg-success">Active</span>
+                      </td>
+                      <td class="text-end text-nowrap">
+                        <button class="btn btn-sm btn-outline-secondary me-1" @click="patchStaff(s.id, { is_active: !s.is_active })">
+                          <i class="bi me-1" :class="s.is_active ? 'bi-person-slash' : 'bi-person-check'"></i>{{ s.is_active ? 'Deactivate' : 'Activate' }}
+                        </button>
+                        <button class="btn btn-sm btn-outline-danger" @click="patchStaff(s.id, { is_blacklisted: !s.is_blacklisted })">
+                          <i class="bi bi-slash-circle me-1"></i>{{ s.is_blacklisted ? 'Unblacklist' : 'Blacklist' }}
+                        </button>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <div v-else class="empty-state">
+                <i class="bi bi-person-badge"></i>
+                <p class="mt-2 mb-0">No staff yet. Add a guide using the form.</p>
+              </div>
             </div>
           </div>
         </div>
       </div>
 
       <div v-else-if="adminTab === 'users'">
-        <div class="input-group mb-3">
-          <input v-model="userSearch" class="form-control" placeholder="Search users by name, email, or id">
-          <button class="btn btn-outline-success" @click="loadAdminData">Search</button>
-        </div>
-        <div class="table-responsive">
-          <table class="table table-sm table-striped align-middle">
-            <thead>
-              <tr><th>ID</th><th>Name</th><th>Status</th><th></th></tr>
-            </thead>
-            <tbody>
-              <tr v-for="u in users" :key="u.id">
-                <td>{{ u.id }}</td>
-                <td>{{ u.name }}<div class="small text-muted">{{ u.email }}</div></td>
-                <td>
-                  <span v-if="u.is_blacklisted" class="badge text-bg-danger">Blacklisted</span>
-                  <span v-else-if="!u.is_active" class="badge text-bg-secondary">Inactive</span>
-                  <span v-else class="badge text-bg-success">Active</span>
-                </td>
-                <td class="text-nowrap">
-                  <button class="btn btn-sm btn-outline-secondary" @click="patchUser(u.id, { is_active: !u.is_active })">
-                    {{ u.is_active ? 'Deactivate' : 'Activate' }}
-                  </button>
-                  <button class="btn btn-sm btn-outline-danger" @click="patchUser(u.id, { is_blacklisted: !u.is_blacklisted })">
-                    {{ u.is_blacklisted ? 'Unblacklist' : 'Blacklist' }}
-                  </button>
-                </td>
-              </tr>
-              <tr v-if="!users.length">
-                <td colspan="4" class="text-muted">No trekkers registered yet.</td>
-              </tr>
-            </tbody>
-          </table>
+        <div class="card overflow-hidden">
+          <div class="card-header"><i class="bi bi-people me-2"></i>Trekkers</div>
+          <div class="card-body border-bottom">
+            <div class="input-group">
+              <span class="input-group-text"><i class="bi bi-search"></i></span>
+              <input v-model="userSearch" class="form-control" placeholder="Search users by name, email, or id">
+              <button class="btn btn-outline-success" @click="loadAdminData">Search</button>
+            </div>
+          </div>
+          <div v-if="users.length" class="table-responsive">
+            <table class="table table-hover align-middle">
+              <thead>
+                <tr><th>Trekker</th><th>Status</th><th class="text-end">Actions</th></tr>
+              </thead>
+              <tbody>
+                <tr v-for="u in users" :key="u.id">
+                  <td>
+                    <div class="fw-semibold">{{ u.name }}</div>
+                    <div class="small text-muted">{{ u.email }} · #{{ u.id }}</div>
+                  </td>
+                  <td>
+                    <span v-if="u.is_blacklisted" class="badge text-bg-danger">Blacklisted</span>
+                    <span v-else-if="!u.is_active" class="badge text-bg-secondary">Inactive</span>
+                    <span v-else class="badge text-bg-success">Active</span>
+                  </td>
+                  <td class="text-end text-nowrap">
+                    <button class="btn btn-sm btn-outline-secondary me-1" @click="patchUser(u.id, { is_active: !u.is_active })">
+                      <i class="bi me-1" :class="u.is_active ? 'bi-person-slash' : 'bi-person-check'"></i>{{ u.is_active ? 'Deactivate' : 'Activate' }}
+                    </button>
+                    <button class="btn btn-sm btn-outline-danger" @click="patchUser(u.id, { is_blacklisted: !u.is_blacklisted })">
+                      <i class="bi bi-slash-circle me-1"></i>{{ u.is_blacklisted ? 'Unblacklist' : 'Blacklist' }}
+                    </button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div v-else class="empty-state">
+            <i class="bi bi-people"></i>
+            <p class="mt-2 mb-0">No trekkers found. Registered trekkers will appear here.</p>
+          </div>
         </div>
       </div>
 
       <div v-else-if="adminTab === 'bookings'">
-        <div class="row g-2 mb-3">
-          <div class="col-md-3">
-            <select v-model="bookingFilters.status" class="form-select">
-              <option value="">All statuses</option>
-              <option>Booked</option>
-              <option>Cancelled</option>
-              <option>Completed</option>
-            </select>
-          </div>
-          <div class="col-md-7">
-            <input v-model="bookingFilters.q" class="form-control" placeholder="Search user name, email, or trek name">
-          </div>
-          <div class="col-md-2">
-            <button class="btn btn-success w-100" @click="loadAdminBookings">Filter</button>
+        <div class="card mb-3">
+          <div class="card-body">
+            <div class="row g-2 align-items-end">
+              <div class="col-12 col-md-3">
+                <label class="form-label small" for="b-status">Status</label>
+                <select id="b-status" v-model="bookingFilters.status" class="form-select">
+                  <option value="">All statuses</option>
+                  <option>Booked</option>
+                  <option>Cancelled</option>
+                  <option>Completed</option>
+                </select>
+              </div>
+              <div class="col-12 col-md-7">
+                <label class="form-label small" for="b-search">Search</label>
+                <div class="input-group">
+                  <span class="input-group-text"><i class="bi bi-search"></i></span>
+                  <input id="b-search" v-model="bookingFilters.q" class="form-control" placeholder="User name, email, or trek name">
+                </div>
+              </div>
+              <div class="col-12 col-md-2">
+                <button class="btn btn-success w-100" @click="loadAdminBookings">
+                  <i class="bi bi-funnel me-1"></i> Filter
+                </button>
+              </div>
+            </div>
           </div>
         </div>
-        <div class="table-responsive">
-          <table class="table table-sm table-striped align-middle">
-            <thead>
-              <tr>
-                <th>ID</th><th>User</th><th>Trek</th><th>Status</th><th>Payment</th><th>Date</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="b in bookings" :key="b.id">
-                <td>{{ b.id }}</td>
-                <td>{{ b.user_name }}<div class="small text-muted">{{ b.user_email }}</div></td>
-                <td>{{ b.trek_name }}</td>
-                <td><span class="badge" :class="statusBadgeClass(b.status)">{{ b.status }}</span></td>
-                <td>{{ b.payment_status }}</td>
-                <td>{{ b.booking_date }}</td>
-              </tr>
-              <tr v-if="!bookings.length">
-                <td colspan="6" class="text-muted">No bookings match these filters.</td>
-              </tr>
-            </tbody>
-          </table>
+        <div class="card overflow-hidden">
+          <div v-if="bookings.length" class="table-responsive">
+            <table class="table table-hover align-middle">
+              <thead>
+                <tr>
+                  <th>#</th><th>Trekker</th><th>Trek</th><th>Status</th><th>Payment</th><th>Booked on</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="b in bookings" :key="b.id">
+                  <td class="text-muted">{{ b.id }}</td>
+                  <td>
+                    <div class="fw-semibold">{{ b.user_name }}</div>
+                    <div class="small text-muted">{{ b.user_email }}</div>
+                  </td>
+                  <td>{{ b.trek_name }}</td>
+                  <td><span class="badge" :class="statusBadgeClass(b.status)">{{ b.status }}</span></td>
+                  <td><span class="badge" :class="statusBadgeClass(b.payment_status)">{{ b.payment_status }}</span></td>
+                  <td class="small text-nowrap">{{ (b.booking_date || '').slice(0, 10) }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div v-else class="empty-state">
+            <i class="bi bi-ticket-perforated"></i>
+            <p class="mt-2 mb-0">No bookings match these filters.</p>
+          </div>
         </div>
       </div>
     </div>

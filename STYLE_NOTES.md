@@ -42,6 +42,7 @@ Badge text: Bootstrap hard-codes black text on `text-bg-info` / `text-bg-warning
 - **Landing page:** hero `section` + `btn-warning btn-lg` (accent CTA), `spinner-border` while loading, stat cards (`card` + `d-flex align-items-center gap-3`), chart cards with `card-header`, trek card grid `col-12 col-md-6 col-lg-4` with `card-footer`, `list-unstyled` for trek details
 - **Trekker dashboard:** stat cards (`col-12 col-sm-4`), `nav nav-tabs` with icons, filter row inside a `card` (`row g-2 align-items-end`, `form-select`, `input-group`), trek card grid `col-12 col-md-6 col-lg-4` with `card-footer` (slots + Book), `table table-hover align-middle` inside `card overflow-hidden` (rounded corners), `table-responsive`, `btn-warning` for Pay now, `btn-outline-danger` for Cancel, `spinner-border-sm` inside busy buttons, `modal-dialog-centered` pay modal, profile form in `card` + `card-header`
 - **Staff dashboard:** stat cards (assigned / open now / completed, counted with `staffTreks.filter(...)` in the template), treks table inside `card overflow-hidden` with a `card-header` + Refresh button, `table-hover`, difficulty + status badges, `btn-outline-primary` Manage; manage view: `btn-outline-secondary` Back, update form `card` (`col-12 col-lg-4`), participants `card` (`col-12 col-lg-8`) with count `badge-soft`; action buttons Complete = `btn-success`, Booked = `btn-outline-secondary`, Cancel = `btn-outline-danger`; `empty-state` for no treks / no participants
+- **Admin dashboard:** tabs with icons; Overview stat cards + "Treks by status" badges (`fs-6`) + reports `list-group list-group-flush` with Download buttons; Analytics payment stat cards + 4 chart cards with `card-header`; Treks/Staff forms in a `card` with `card-header` and a two-column `row g-2` for short fields; lists in `card overflow-hidden` with a search `input-group` in a `card-body border-bottom`, `table-hover`; Edit = `btn-outline-primary`, Delete/Blacklist = `btn-outline-danger`, Deactivate = `btn-outline-secondary`; Bookings filter row like the trekker filters; `empty-state` for every empty list; small inline `spinner-border-sm` while `adminLoading`
 - **Login / Register:** `card`, `row justify-content-center`, `col-12 col-md-6 col-lg-4`, `form-label`, `form-control`, `input-group` + `input-group-text`, `form-text`, `btn btn-success w-100`, `spinner-border spinner-border-sm`, `alert alert-danger / alert-success`
 
 ## Custom classes (all in custom.css)
@@ -68,7 +69,7 @@ Badge text: Bootstrap hard-codes black text on `text-bg-info` / `text-bg-warning
 - [x] Step 2: landing page
 - [x] Step 3: trekker dashboard
 - [x] Step 4: staff dashboard
-- [ ] Step 5: admin dashboard
+- [x] Step 5: admin dashboard
 
 ## Notes
 
