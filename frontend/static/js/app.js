@@ -1787,183 +1787,274 @@ createApp({
     </div>
 
     <div v-else-if="page === 'user'" class="container py-4">
-      <h1 class="h3 mb-1">My dashboard</h1>
-      <p v-if="me" class="text-muted">Signed in as <strong>{{ me.name }}</strong> &lt;{{ me.email }}&gt;</p>
-      <p class="mb-3">Active bookings: <strong>{{ bookedCount }}</strong></p>
-      <div v-if="userError" class="alert alert-danger py-2">{{ userError }}</div>
-      <div v-if="userInfo" class="alert alert-success py-2">{{ userInfo }}</div>
+      <div class="mb-4">
+        <h1 class="h3 mb-1"><i class="bi bi-backpack me-2 text-success"></i>My dashboard</h1>
+        <p v-if="me" class="text-muted mb-0">Welcome, <strong>{{ me.name }}</strong> · {{ me.email }}</p>
+      </div>
+
+      <div class="row g-3 mb-4">
+        <div class="col-12 col-sm-4">
+          <div class="card h-100"><div class="card-body d-flex align-items-center gap-3">
+            <div class="stat-icon"><i class="bi bi-map"></i></div>
+            <div><div class="stat-number">{{ openTreks.length }}</div><div class="small text-muted">Open treks</div></div>
+          </div></div>
+        </div>
+        <div class="col-12 col-sm-4">
+          <div class="card h-100"><div class="card-body d-flex align-items-center gap-3">
+            <div class="stat-icon stat-icon-accent"><i class="bi bi-ticket-perforated"></i></div>
+            <div><div class="stat-number">{{ bookedCount }}</div><div class="small text-muted">Active bookings</div></div>
+          </div></div>
+        </div>
+        <div class="col-12 col-sm-4">
+          <div class="card h-100"><div class="card-body d-flex align-items-center gap-3">
+            <div class="stat-icon"><i class="bi bi-clock-history"></i></div>
+            <div><div class="stat-number">{{ historyBookings.length }}</div><div class="small text-muted">Past trips</div></div>
+          </div></div>
+        </div>
+      </div>
+
+      <div v-if="userError" class="alert alert-danger py-2">
+        <i class="bi bi-exclamation-triangle me-1"></i> {{ userError }}
+      </div>
+      <div v-if="userInfo" class="alert alert-success py-2">
+        <i class="bi bi-check-circle me-1"></i> {{ userInfo }}
+      </div>
 
       <ul class="nav nav-tabs nav-tabs-scroll mb-3">
         <li class="nav-item">
-          <button class="nav-link" :class="{ active: userTab === 'treks' }" @click="userTab = 'treks'">Available treks</button>
+          <button class="nav-link" :class="{ active: userTab === 'treks' }" @click="userTab = 'treks'"><i class="bi bi-compass me-1"></i>Available treks</button>
         </li>
         <li class="nav-item">
-          <button class="nav-link" :class="{ active: userTab === 'bookings' }" @click="userTab = 'bookings'">My bookings</button>
+          <button class="nav-link" :class="{ active: userTab === 'bookings' }" @click="userTab = 'bookings'"><i class="bi bi-ticket-perforated me-1"></i>My bookings</button>
         </li>
         <li class="nav-item">
-          <button class="nav-link" :class="{ active: userTab === 'history' }" @click="userTab = 'history'">History</button>
+          <button class="nav-link" :class="{ active: userTab === 'history' }" @click="userTab = 'history'"><i class="bi bi-clock-history me-1"></i>History</button>
         </li>
         <li class="nav-item">
-          <button class="nav-link" :class="{ active: userTab === 'profile' }" @click="userTab = 'profile'">Profile</button>
+          <button class="nav-link" :class="{ active: userTab === 'profile' }" @click="userTab = 'profile'"><i class="bi bi-person me-1"></i>Profile</button>
         </li>
       </ul>
 
       <div v-if="userTab === 'treks'">
-        <div class="row g-2 mb-3">
-          <div class="col-md-3">
-            <select v-model="trekFilters.difficulty" class="form-select">
-              <option value="">Any difficulty</option>
-              <option>Easy</option>
-              <option>Moderate</option>
-              <option>Hard</option>
-            </select>
-          </div>
-          <div class="col-md-3">
-            <input v-model="trekFilters.location" class="form-control" placeholder="Location">
-          </div>
-          <div class="col-md-2">
-            <input v-model="trekFilters.duration_days" type="number" min="1" class="form-control" placeholder="Min days">
-          </div>
-          <div class="col-md-3">
-            <input v-model="trekFilters.q" class="form-control" placeholder="Search name/location">
-          </div>
-          <div class="col-md-1">
-            <button class="btn btn-success w-100" @click="loadOpenTreks">Go</button>
+        <div class="card mb-4">
+          <div class="card-body">
+            <div class="row g-2 align-items-end">
+              <div class="col-12 col-md-3">
+                <label class="form-label small" for="f-difficulty">Difficulty</label>
+                <select id="f-difficulty" v-model="trekFilters.difficulty" class="form-select">
+                  <option value="">Any difficulty</option>
+                  <option>Easy</option>
+                  <option>Moderate</option>
+                  <option>Hard</option>
+                </select>
+              </div>
+              <div class="col-12 col-md-3">
+                <label class="form-label small" for="f-location">Location</label>
+                <div class="input-group">
+                  <span class="input-group-text"><i class="bi bi-geo-alt"></i></span>
+                  <input id="f-location" v-model="trekFilters.location" class="form-control" placeholder="e.g. Manali">
+                </div>
+              </div>
+              <div class="col-6 col-md-2">
+                <label class="form-label small" for="f-days">Min days</label>
+                <input id="f-days" v-model="trekFilters.duration_days" type="number" min="1" class="form-control" placeholder="Any">
+              </div>
+              <div class="col-6 col-md-3">
+                <label class="form-label small" for="f-search">Search</label>
+                <div class="input-group">
+                  <span class="input-group-text"><i class="bi bi-search"></i></span>
+                  <input id="f-search" v-model="trekFilters.q" class="form-control" placeholder="Name or place">
+                </div>
+              </div>
+              <div class="col-12 col-md-1">
+                <button class="btn btn-success w-100" @click="loadOpenTreks">
+                  <i class="bi bi-funnel"></i> Go
+                </button>
+              </div>
+            </div>
           </div>
         </div>
-        <p v-if="userLoading" class="text-muted">Loading treks...</p>
-        <div class="table-responsive" v-else>
-          <table class="table table-sm table-striped align-middle">
-            <thead>
-              <tr>
-                <th>Name</th><th>Difficulty</th><th>Days</th><th>Slots</th><th></th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="t in openTreks" :key="t.id">
-                <td>{{ t.name }}<div class="small text-muted">{{ t.location }}</div></td>
-                <td>{{ t.difficulty }}</td>
-                <td>{{ t.duration_days }}</td>
-                <td>{{ t.available_slots }}</td>
-                <td>
+
+        <div v-if="userLoading" class="text-center py-5">
+          <div class="spinner-border text-success" role="status"></div>
+          <p class="text-muted mt-2 mb-0">Loading treks...</p>
+        </div>
+        <template v-else>
+          <div class="row g-3">
+            <div class="col-12 col-md-6 col-lg-4" v-for="t in openTreks" :key="t.id">
+              <div class="card h-100">
+                <div class="card-body">
+                  <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                    <h3 class="h6 mb-0">{{ t.name }}</h3>
+                    <span class="badge" :class="'badge-' + t.difficulty.toLowerCase()">{{ t.difficulty }}</span>
+                  </div>
+                  <span class="badge mb-2" :class="statusBadgeClass(t.status)">{{ t.status }}</span>
+                  <p v-if="t.description" class="small text-muted text-truncate mb-2">{{ t.description }}</p>
+                  <ul class="list-unstyled small text-muted mb-0">
+                    <li><i class="bi bi-geo-alt me-1"></i>{{ t.location }}</li>
+                    <li v-if="t.start_date"><i class="bi bi-calendar3 me-1"></i>{{ t.start_date }}<span v-if="t.end_date"> → {{ t.end_date }}</span></li>
+                    <li><i class="bi bi-clock me-1"></i>{{ t.duration_days }} days</li>
+                  </ul>
+                </div>
+                <div class="card-footer d-flex justify-content-between align-items-center">
+                  <span class="small" :class="t.available_slots < 1 ? 'text-danger' : 'text-muted'">
+                    <i class="bi bi-people me-1"></i>{{ t.available_slots }} slots left
+                  </span>
                   <button
                     class="btn btn-sm btn-success"
                     :disabled="t.available_slots < 1 || busyBookId === t.id"
                     @click="bookTrek(t.id)"
-                  >{{ busyBookId === t.id ? 'Booking...' : 'Book' }}</button>
-                </td>
-              </tr>
-              <tr v-if="!openTreks.length">
-                <td colspan="5" class="text-muted">No open treks match your filters.</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+                  >
+                    <span v-if="busyBookId === t.id" class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
+                    <i v-else class="bi bi-plus-circle me-1"></i>{{ busyBookId === t.id ? 'Booking...' : (t.available_slots < 1 ? 'Full' : 'Book') }}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div v-if="!openTreks.length" class="card">
+            <div class="empty-state">
+              <i class="bi bi-compass"></i>
+              <p class="mt-2 mb-0">No open treks match your filters. Try clearing a filter.</p>
+            </div>
+          </div>
+        </template>
       </div>
 
       <div v-else-if="userTab === 'bookings'">
-        <div class="table-responsive">
-          <table class="table table-sm table-striped align-middle">
-            <thead>
-              <tr>
-                <th>Trek</th><th>Trek status</th><th>Booking</th><th>Payment</th><th>Date</th><th></th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="b in activeBookings" :key="b.id">
-                <td>{{ b.trek_name }}<div class="small text-muted">{{ b.trek_location }} · {{ b.difficulty }}</div></td>
-                <td><span class="badge" :class="statusBadgeClass(b.trek_status)">{{ b.trek_status }}</span></td>
-                <td><span class="badge text-bg-success">Booked</span></td>
-                <td>
-                  <span class="badge" :class="statusBadgeClass(b.payment_status)">{{ b.payment_status }}</span>
-                  <div class="small text-muted">{{ formatInr(b.fee) }}</div>
-                </td>
-                <td>{{ b.booking_date }}</td>
-                <td class="text-nowrap">
-                  <button
-                    v-if="b.payment_status !== 'Paid'"
-                    class="btn btn-sm btn-success me-1"
-                    @click="openPay(b)"
-                  >Pay now</button>
-                  <button
-                    class="btn btn-sm btn-outline-danger"
-                    :disabled="busyCancelId === b.id"
-                    @click="cancelMyBooking(b.id)"
-                  >{{ busyCancelId === b.id ? 'Cancelling...' : 'Cancel' }}</button>
-                </td>
-              </tr>
-              <tr v-if="!activeBookings.length">
-                <td colspan="6" class="text-muted">No active bookings.</td>
-              </tr>
-            </tbody>
-          </table>
+        <div class="card overflow-hidden">
+          <div v-if="activeBookings.length" class="table-responsive">
+            <table class="table table-hover align-middle">
+              <thead>
+                <tr>
+                  <th>Trek</th><th>Trek status</th><th>Booking</th><th>Payment</th><th>Booked on</th><th class="text-end">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="b in activeBookings" :key="b.id">
+                  <td>
+                    <div class="fw-semibold">{{ b.trek_name }}</div>
+                    <div class="small text-muted"><i class="bi bi-geo-alt me-1"></i>{{ b.trek_location }}</div>
+                  </td>
+                  <td><span class="badge" :class="statusBadgeClass(b.trek_status)">{{ b.trek_status }}</span></td>
+                  <td><span class="badge text-bg-success">Booked</span></td>
+                  <td>
+                    <span class="badge" :class="statusBadgeClass(b.payment_status)">{{ b.payment_status }}</span>
+                    <div class="small text-muted">{{ formatInr(b.fee) }}</div>
+                  </td>
+                  <td class="small text-nowrap">{{ (b.booking_date || '').slice(0, 10) }}</td>
+                  <td class="text-end text-nowrap">
+                    <button
+                      v-if="b.payment_status !== 'Paid'"
+                      class="btn btn-sm btn-warning me-1"
+                      @click="openPay(b)"
+                    ><i class="bi bi-credit-card me-1"></i>Pay now</button>
+                    <button
+                      class="btn btn-sm btn-outline-danger"
+                      :disabled="busyCancelId === b.id"
+                      @click="cancelMyBooking(b.id)"
+                    >
+                      <span v-if="busyCancelId === b.id" class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
+                      <i v-else class="bi bi-x-circle me-1"></i>{{ busyCancelId === b.id ? 'Cancelling...' : 'Cancel' }}
+                    </button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div v-else class="empty-state">
+            <i class="bi bi-ticket-perforated"></i>
+            <p class="mt-2 mb-3">No bookings yet. Browse treks to plan your next adventure.</p>
+            <button class="btn btn-success btn-sm" @click="userTab = 'treks'">
+              <i class="bi bi-compass me-1"></i> Browse treks
+            </button>
+          </div>
         </div>
       </div>
 
       <div v-else-if="userTab === 'history'">
-        <div class="d-flex gap-2 mb-3">
-          <button class="btn btn-sm btn-success" @click="startHistoryExport">Export CSV</button>
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+          <button class="btn btn-sm btn-success" @click="startHistoryExport">
+            <i class="bi bi-filetype-csv me-1"></i> Export CSV
+          </button>
           <button
             class="btn btn-sm btn-outline-success"
             :disabled="!(exportJob && exportJob.download_ready)"
             @click="downloadHistoryExport"
-          >Download</button>
-          <span class="small text-muted align-self-center" v-if="exportJob">Status: {{ exportJob.status }}</span>
+          ><i class="bi bi-download me-1"></i> Download</button>
+          <span class="badge badge-soft" v-if="exportJob">Export: {{ exportJob.status }}</span>
         </div>
-        <div class="table-responsive">
-          <table class="table table-sm table-striped align-middle">
-            <thead>
-              <tr>
-                <th>Trek</th><th>Dates</th><th>Staff</th><th>Trek status</th><th>Booking</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="b in historyBookings" :key="b.id">
-                <td>
-                  {{ b.trek_name }}
-                  <div class="small text-muted">{{ b.trek_location }} · {{ b.difficulty }} · {{ b.duration_days }} days</div>
-                </td>
-                <td class="small">
-                  <div>Start: {{ b.start_date || '-' }}</div>
-                  <div>End: {{ b.end_date || '-' }}</div>
-                  <div>Booked on: {{ b.booking_date }}</div>
-                </td>
-                <td>{{ b.assigned_staff_name || '-' }}</td>
-                <td><span class="badge" :class="statusBadgeClass(b.trek_status)">{{ b.trek_status }}</span></td>
-                <td>
-                  <span class="badge" :class="statusBadgeClass(b.status)">{{ b.status }}</span>
-                  <span class="badge ms-1" :class="statusBadgeClass(b.payment_status)">{{ b.payment_status }}</span>
-                </td>
-              </tr>
-              <tr v-if="!historyBookings.length">
-                <td colspan="5" class="text-muted">No completed or cancelled treks yet.</td>
-              </tr>
-            </tbody>
-          </table>
+        <div class="card overflow-hidden">
+          <div v-if="historyBookings.length" class="table-responsive">
+            <table class="table table-hover align-middle">
+              <thead>
+                <tr>
+                  <th>Trek</th><th>Dates</th><th>Staff</th><th>Trek status</th><th>Booking</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="b in historyBookings" :key="b.id">
+                  <td>
+                    <div class="fw-semibold">{{ b.trek_name }}</div>
+                    <div class="small text-muted">{{ b.trek_location }} · {{ b.duration_days }} days</div>
+                    <span class="badge mt-1" :class="'badge-' + (b.difficulty || '').toLowerCase()">{{ b.difficulty }}</span>
+                  </td>
+                  <td class="small text-nowrap">
+                    <div><i class="bi bi-calendar3 me-1"></i>{{ b.start_date || '-' }} → {{ b.end_date || '-' }}</div>
+                    <div class="text-muted">Booked {{ (b.booking_date || '').slice(0, 10) }}</div>
+                  </td>
+                  <td>{{ b.assigned_staff_name || '-' }}</td>
+                  <td><span class="badge" :class="statusBadgeClass(b.trek_status)">{{ b.trek_status }}</span></td>
+                  <td class="text-nowrap">
+                    <span class="badge" :class="statusBadgeClass(b.status)">{{ b.status }}</span>
+                    <span class="badge ms-1" :class="statusBadgeClass(b.payment_status)">{{ b.payment_status }}</span>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div v-else class="empty-state">
+            <i class="bi bi-clock-history"></i>
+            <p class="mt-2 mb-0">No past treks yet. Completed and cancelled trips will show up here.</p>
+          </div>
         </div>
       </div>
 
       <div v-else-if="userTab === 'profile'">
-        <div class="card" style="max-width: 480px;">
-          <div class="card-body">
-            <h2 class="h5">Edit profile</h2>
-            <form @submit.prevent="saveUserProfile">
-              <div class="mb-2">
-                <label class="form-label">Name</label>
-                <input v-model="profileForm.name" class="form-control" required>
+        <div class="row">
+          <div class="col-12 col-md-8 col-lg-6">
+            <div class="card">
+              <div class="card-header"><i class="bi bi-person-gear me-2"></i>Edit profile</div>
+              <div class="card-body">
+                <form @submit.prevent="saveUserProfile">
+                  <div class="mb-3">
+                    <label class="form-label" for="p-name">Name</label>
+                    <div class="input-group">
+                      <span class="input-group-text"><i class="bi bi-person"></i></span>
+                      <input id="p-name" v-model="profileForm.name" class="form-control" required>
+                    </div>
+                  </div>
+                  <div class="mb-3">
+                    <label class="form-label" for="p-phone">Phone</label>
+                    <div class="input-group">
+                      <span class="input-group-text"><i class="bi bi-telephone"></i></span>
+                      <input id="p-phone" v-model="profileForm.phone" type="tel" autocomplete="tel" class="form-control" placeholder="Optional">
+                    </div>
+                  </div>
+                  <div class="mb-4">
+                    <label class="form-label" for="p-password">New password</label>
+                    <div class="input-group">
+                      <span class="input-group-text"><i class="bi bi-lock"></i></span>
+                      <input id="p-password" v-model="profileForm.password" type="password" autocomplete="new-password" class="form-control" minlength="6" placeholder="Leave blank to keep current">
+                    </div>
+                  </div>
+                  <button class="btn btn-success" type="submit" :disabled="saving">
+                    <span v-if="saving" class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
+                    <i v-else class="bi bi-check-lg me-1"></i>{{ saving ? 'Saving...' : 'Save profile' }}
+                  </button>
+                </form>
               </div>
-              <div class="mb-2">
-                <label class="form-label">Phone</label>
-                <input v-model="profileForm.phone" class="form-control">
-              </div>
-              <div class="mb-3">
-                <label class="form-label">New password (optional)</label>
-                <input v-model="profileForm.password" type="password" class="form-control" minlength="6">
-              </div>
-              <button class="btn btn-success" type="submit" :disabled="saving">
-                {{ saving ? 'Saving...' : 'Save profile' }}
-              </button>
-            </form>
+            </div>
           </div>
         </div>
       </div>
@@ -1973,32 +2064,40 @@ createApp({
           <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content">
               <div class="modal-header">
-                <h2 class="modal-title h5">Pay for {{ payTarget.trek_name }}</h2>
+                <h2 class="modal-title h5"><i class="bi bi-credit-card me-2 text-success"></i>Pay for {{ payTarget.trek_name }}</h2>
                 <button type="button" class="btn-close" @click="closePay"></button>
               </div>
               <div class="modal-body">
-                <div class="alert alert-warning py-2 small">Payment simulation — no real money is charged.</div>
-                <p class="mb-3">Amount: <strong>{{ formatInr(payTarget.fee) }}</strong>
-                  <span class="text-muted small">({{ payTarget.duration_days }} days)</span></p>
-                <div class="mb-2">
-                  <label class="form-label">Card number</label>
-                  <input class="form-control" value="4111 1111 1111 1111" readonly>
+                <div class="alert alert-warning py-2 small">
+                  <i class="bi bi-info-circle me-1"></i> Payment simulation — no real money is charged.
+                </div>
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                  <span class="text-muted">Amount ({{ payTarget.duration_days }} days)</span>
+                  <span class="stat-number">{{ formatInr(payTarget.fee) }}</span>
+                </div>
+                <div class="mb-3">
+                  <label class="form-label" for="pay-card">Card number</label>
+                  <div class="input-group">
+                    <span class="input-group-text"><i class="bi bi-credit-card-2-front"></i></span>
+                    <input id="pay-card" class="form-control" value="4111 1111 1111 1111" readonly>
+                  </div>
                 </div>
                 <div class="row g-2">
                   <div class="col-6">
-                    <label class="form-label">Expiry</label>
-                    <input class="form-control" value="12/30" readonly>
+                    <label class="form-label" for="pay-exp">Expiry</label>
+                    <input id="pay-exp" class="form-control" value="12/30" readonly>
                   </div>
                   <div class="col-6">
-                    <label class="form-label">CVV</label>
-                    <input class="form-control" value="123" readonly>
+                    <label class="form-label" for="pay-cvv">CVV</label>
+                    <input id="pay-cvv" class="form-control" value="123" readonly>
                   </div>
                 </div>
               </div>
               <div class="modal-footer">
                 <button class="btn btn-outline-secondary" @click="closePay" :disabled="paying">Cancel</button>
                 <button class="btn btn-success" @click="confirmPay" :disabled="paying">
-                  {{ paying ? 'Processing...' : 'Pay ' + formatInr(payTarget.fee) }}
+                  <span v-if="paying" class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
+                  <i v-else class="bi bi-lock me-1"></i>{{ paying ? 'Processing...' : 'Pay ' + formatInr(payTarget.fee) }}
                 </button>
               </div>
             </div>

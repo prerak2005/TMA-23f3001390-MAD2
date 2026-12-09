@@ -320,15 +320,49 @@ h1, h2, h3, h4, h5, h6 {
   color: var(--tma-primary);
 }
 
-/* ---------- Tabs, toasts ---------- */
+/* ---------- Tables ---------- */
+.table {
+  --bs-table-hover-bg: rgba(47, 93, 70, 0.05);
+  margin-bottom: 0;
+}
+
+.table > thead th {
+  background-color: var(--tma-bg);
+  color: var(--tma-muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+
+.table > :not(caption) > * > * {
+  padding: 0.75rem 1rem;
+}
+
+/* ---------- Tabs, modal, toasts ---------- */
+.nav-tabs .nav-link {
+  color: var(--tma-muted);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
 .nav-tabs .nav-link.active {
   color: var(--tma-primary);
   border-bottom-color: var(--tma-primary);
 }
 
+/* Tabs scroll sideways on small screens instead of wrapping */
 .nav-tabs-scroll {
   flex-wrap: nowrap;
   overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.modal-content {
+  border: none;
+  border-radius: var(--tma-radius);
+  box-shadow: var(--tma-shadow);
 }
 
 .tma-toast-wrap {
