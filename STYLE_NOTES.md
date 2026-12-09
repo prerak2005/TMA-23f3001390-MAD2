@@ -34,7 +34,11 @@ Badge text: Bootstrap hard-codes black text on `text-bg-info` / `text-bg-warning
 
 - Bootstrap Icons 1.11.3 (`<i class="bi bi-...">`)
 - Google Font Nunito
-- Chart.js (unchanged, only on landing + admin analytics)
+- Chart.js (only on landing + admin analytics). Chart colours are the same hex values as the palette, kept in `CHART_COLORS` / `DIFFICULTY_COLORS` at the top of `app.js`, because Chart.js draws on a canvas and cannot read CSS variables:
+  - Bookings / New bookings / Booked → forest green `#2f5d46`
+  - Completed / participants → teal `#4f7f8a`
+  - Cancelled → grey-brown `#7a7468` (same as the Cancelled badge)
+  - Difficulty doughnut → Easy green, Moderate orange, Hard red (same as the difficulty badges)
 
 ## Bootstrap components / classes used
 

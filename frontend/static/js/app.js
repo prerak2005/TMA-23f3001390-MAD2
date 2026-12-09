@@ -28,7 +28,11 @@ function emptyTrekForm() {
 
 // Chart.js instances live outside Vue state (reactive proxies break Chart.js)
 const charts = {};
-const CHART_COLORS = ["#1b5e4b", "#6b9f78", "#d9a441", "#8c6a4f", "#5b7db1", "#a3c9a8"];
+// Same hex values as the palette in custom.css (Chart.js cannot read CSS variables)
+// 0 green, 1 teal, 2 orange, 3 brick red, 4 grey-brown, 5 dark green
+const CHART_COLORS = ["#2f5d46", "#4f7f8a", "#d98a3d", "#b5483b", "#7a7468", "#234736"];
+// Matches the difficulty badges: Easy green, Moderate orange, Hard red
+const DIFFICULTY_COLORS = { Easy: "#2f5d46", Moderate: "#d98a3d", Hard: "#b5483b" };
 const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 function drawChart(id, type, data, options) {
@@ -835,7 +839,7 @@ createApp({
           label: "Participants",
           data: body.monthly_participation.participants.slice(),
           borderColor: CHART_COLORS[0],
-          backgroundColor: "rgba(27, 94, 75, 0.15)",
+          backgroundColor: "rgba(47, 93, 70, 0.15)",
           fill: true,
           tension: 0.3,
         }],
@@ -843,7 +847,7 @@ createApp({
       const diff = body.difficulty_breakdown || {};
       drawChart("pub-difficulty", "doughnut", {
         labels: Object.keys(diff),
-        datasets: [{ data: Object.values(diff), backgroundColor: CHART_COLORS }],
+        datasets: [{ data: Object.values(diff), backgroundColor: Object.keys(diff).map((k) => DIFFICULTY_COLORS[k] || CHART_COLORS[4]) }],
       });
     }
 
@@ -865,14 +869,14 @@ createApp({
         datasets: ["Booked", "Completed", "Cancelled"].map((status, i) => ({
           label: status,
           data: part.map((t) => t[status]),
-          backgroundColor: [CHART_COLORS[0], CHART_COLORS[4], "#adb5bd"][i],
+          backgroundColor: [CHART_COLORS[0], CHART_COLORS[1], CHART_COLORS[4]][i],
         })),
       }, { scales: { x: { stacked: true }, y: { stacked: true, beginAtZero: true, ticks: { precision: 0 } } } });
       drawChart("adm-trends", "line", {
         labels: body.booking_trends.labels.map(monthLabel),
         datasets: [
           { label: "New bookings", data: body.booking_trends.bookings.slice(), borderColor: CHART_COLORS[0], backgroundColor: CHART_COLORS[0], tension: 0.3 },
-          { label: "Cancelled", data: body.booking_trends.cancellations.slice(), borderColor: CHART_COLORS[2], backgroundColor: CHART_COLORS[2], tension: 0.3 },
+          { label: "Cancelled", data: body.booking_trends.cancellations.slice(), borderColor: CHART_COLORS[4], backgroundColor: CHART_COLORS[4], tension: 0.3 },
         ],
       }, { scales: INT_AXIS });
       drawChart("adm-monthly", "bar", {
