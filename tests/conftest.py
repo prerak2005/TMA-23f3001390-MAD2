@@ -16,6 +16,8 @@ class TestConfig(Config):
     CELERY_TASK_ALWAYS_EAGER = True
     # Disable Redis cache in tests (eager Celery runs in-process)
     CACHE_REDIS_URL = ""
+    # Keep test data small and known
+    SEED_DUMMY_DATA = False
     CELERY_BROKER_URL = "memory://"
     CELERY_RESULT_BACKEND = "cache+memory://"
 

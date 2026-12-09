@@ -35,5 +35,8 @@ class Config:
     # Simulated payment: fee = duration_days * TREK_FEE_PER_DAY (INR)
     TREK_FEE_PER_DAY = int(os.environ.get("TREK_FEE_PER_DAY", "1500"))
 
+    # Create dummy staff/trekkers/treks/bookings on startup (set SEED_DUMMY_DATA=0 to skip)
+    SEED_DUMMY_DATA = os.environ.get("SEED_DUMMY_DATA", "1") == "1"
+
 
 

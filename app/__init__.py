@@ -55,9 +55,12 @@ def create_app(config_class=Config):
     with app.app_context():
         db.create_all()
         from app.seed_admin import seed_admin
+        from app.seed_dummy import seed_dummy_data
         from app.seed_staff_demo import seed_staff_demo
 
         seed_admin()
         seed_staff_demo()
+        if app.config.get("SEED_DUMMY_DATA"):
+            seed_dummy_data()
 
     return app

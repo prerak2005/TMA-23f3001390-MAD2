@@ -85,6 +85,12 @@ This runs pytest (auth, booking, export identity, role checks).
 | Admin | `admin@tma.local` | `Admin@123` |
 | Staff | `staff1@test.com` | `Staff@123` |
 | Trekker | `demo.trekker@test.com` | `Trek@123` |
+| Dummy staff (15) | `dummy_staff_1@tma.local` … `dummy_staff_15@tma.local` | `Dummy@123` |
+| Dummy trekkers (80) | `dummy_person_1@tma.local` … `dummy_person_80@tma.local` | `Dummy@123` |
+
+### Dummy data
+
+On startup the app also seeds demo volume (`app/seed_dummy.py`): 15 dummy staff, 80 dummy trekkers, 20 Himalayan treks (past Completed, one Ongoing, upcoming Open/Closed/Pending) assigned round-robin to the dummy staff, and ~180 bookings spread over the last 12 months with Booked/Cancelled/Completed and Paid/Pending/Refunded payments, so dashboards and charts have data. It uses a fixed random seed (same data everywhere), runs only once (later startups skip it), and never touches existing rows. Set `SEED_DUMMY_DATA=0` to turn it off.
 
 New trekkers can also register from the Register page. Admin and staff accounts are login-only (staff are created by an admin).
 
@@ -204,3 +210,4 @@ All role APIs (everything except `/api/public/*`) expect `Authorization: Bearer 
 | `CACHE_REDIS_URL` | API cache Redis (default `redis://127.0.0.1:6379/1`) |
 | `CACHE_TTL_TREKS` / `CACHE_TTL_LISTS` / `CACHE_TTL_REPORTS` / `CACHE_TTL_PUBLIC` | Cache TTLs in seconds |
 | `TREK_FEE_PER_DAY` | Simulated trek fee per day in INR (default `1500`) |
+| `SEED_DUMMY_DATA` | `1` (default) seeds dummy staff/trekkers/treks/bookings on startup; `0` skips it |
