@@ -11,6 +11,7 @@ staff_bp = Blueprint("staff", __name__, url_prefix="/api/staff")
 
 STAFF_ALLOWED_STATUS = {"Open", "Closed", "Ongoing", "Completed"}
 BOOKING_ALLOWED_STATUS = {"Booked", "Cancelled", "Completed"}
+SEAT_HOLDING_STATUS = {"Booked", "Completed"}
 
 
 def current_staff_id():
@@ -164,10 +165,18 @@ def update_participant(trek_id, booking_id):
         return jsonify({"error": "status must be Booked, Cancelled, or Completed"}), 400
 
     previous = booking.status
-    booking.status = status
-    # Staff cancel of a Booked seat restores one slot (same as user cancel)
-    if previous == "Booked" and status == "Cancelled":
+    # Booked and Completed rows hold a seat; Cancelled rows do not
+    held_before = previous in SEAT_HOLDING_STATUS
+    held_after = status in SEAT_HOLDING_STATUS
+    if held_after and not held_before:
+        if trek.available_slots < 1:
+            return jsonify({"error": "no available slots"}), 400
+        trek.available_slots -= 1
+        if booking.payment_status == "Refunded":
+            booking.payment_status = "Pending"
+    if held_before and not held_after:
         trek.available_slots += 1
+    booking.status = status
     if status == "Cancelled" and booking.payment_status == "Paid":
         booking.payment_status = "Refunded"
 

@@ -1,3 +1,4 @@
+from datetime import date
 from uuid import uuid4
 
 from flask import Blueprint, jsonify, request
@@ -143,6 +144,12 @@ def get_open_trek(trek_id):
     )
 
 
+def trek_has_started(trek):
+    if trek.status in ("Ongoing", "Completed"):
+        return True
+    return trek.start_date is not None and trek.start_date <= date.today()
+
+
 def booking_to_dict(booking):
     trek = booking.trek
     staff = trek.assigned_staff if trek else None
@@ -161,6 +168,7 @@ def booking_to_dict(booking):
         "status": booking.status,
         "payment_status": booking.payment_status,
         "fee": trek_fee(trek) if trek else 0,
+        "can_cancel": booking.status == "Booked" and not (trek and trek_has_started(trek)),
     }
 
 
@@ -241,6 +249,8 @@ def cancel_booking(booking_id):
         return jsonify({"error": "booking not found"}), 404
     if booking.status != "Booked":
         return jsonify({"error": "only Booked bookings can be cancelled"}), 400
+    if booking.trek and trek_has_started(booking.trek):
+        return jsonify({"error": "cannot cancel after the trek has started"}), 400
 
     booking.status = "Cancelled"
     if booking.payment_status == "Paid":

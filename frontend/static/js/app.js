@@ -2144,7 +2144,9 @@ createApp({
                       class="btn btn-sm btn-warning me-1"
                       @click="openPay(b)"
                     ><i class="bi bi-credit-card me-1"></i>Pay now</button>
+                    <span v-if="!b.can_cancel" class="small text-muted">Trek started</span>
                     <button
+                      v-else
                       class="btn btn-sm btn-outline-danger"
                       :disabled="busyCancelId === b.id"
                       @click="cancelMyBooking(b.id)"
