@@ -1,5 +1,5 @@
 /* TMA service worker — shell cache for Add to Home Screen */
-const CACHE = "tma-shell-v1";
+const CACHE = "tma-shell-v2";
 const SHELL = ["/", "/static/css/theme.css", "/static/js/app.js", "/static/manifest.webmanifest"];
 
 self.addEventListener("install", (event) => {

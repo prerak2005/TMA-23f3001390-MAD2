@@ -72,3 +72,13 @@ body {
   background-color: rgba(107, 159, 120, 0.18);
   color: #1b5e4b;
 }
+
+.tma-hero {
+  background: linear-gradient(135deg, #1b5e4b 0%, #2f7a5f 60%, #6b9f78 100%);
+}
+
+/* Fixed height lets Chart.js resize responsively inside cards */
+.tma-chart {
+  position: relative;
+  height: 260px;
+}

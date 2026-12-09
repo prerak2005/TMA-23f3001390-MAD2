@@ -1,4 +1,4 @@
-const { createApp, ref, computed, onMounted, watch } = Vue;
+const { createApp, ref, computed, onMounted, watch, nextTick } = Vue;
 
 const TOKEN_KEY = "tma_token";
 const ROLE_KEY = "tma_role";
@@ -26,6 +26,33 @@ function emptyTrekForm() {
   };
 }
 
+// Chart.js instances live outside Vue state (reactive proxies break Chart.js)
+const charts = {};
+const CHART_COLORS = ["#1b5e4b", "#6b9f78", "#d9a441", "#8c6a4f", "#5b7db1", "#a3c9a8"];
+const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+function drawChart(id, type, data, options) {
+  const canvas = document.getElementById(id);
+  if (!canvas || !window.Chart) return;
+  if (charts[id]) charts[id].destroy();
+  charts[id] = new Chart(canvas, {
+    type,
+    data,
+    options: Object.assign({ responsive: true, maintainAspectRatio: false }, options || {}),
+  });
+}
+
+function monthLabel(key) {
+  const [year, month] = key.split("-");
+  return MONTH_NAMES[Number(month) - 1] + " " + year.slice(2);
+}
+
+function formatInr(amount) {
+  return "₹" + Number(amount || 0).toLocaleString("en-IN");
+}
+
+const INT_AXIS = { y: { beginAtZero: true, ticks: { precision: 0 } } };
+
 function isValidEmail(email) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test((email || "").trim());
 }
@@ -40,6 +67,8 @@ function statusBadgeClass(status) {
     Cancelled: "text-bg-secondary",
     Ongoing: "text-bg-primary",
     Completed: "text-bg-primary",
+    Paid: "text-bg-success",
+    Refunded: "text-bg-info",
   };
   return map[status] || "text-bg-light";
 }
@@ -68,6 +97,10 @@ function showToast(message, variant) {
 createApp({
   setup() {
     const page = ref("login");
+    const publicStats = ref(null);
+    const analytics = ref(null);
+    const payTarget = ref(null);
+    const paying = ref(false);
     const error = ref("");
     const info = ref("");
     const loading = ref(false);
@@ -163,7 +196,7 @@ createApp({
 
     function logout() {
       clearSession();
-      go("login");
+      go("home");
     }
 
     function guardPage(target) {
@@ -787,8 +820,93 @@ createApp({
       await loadMe();
     }
 
+    async function loadPublicStats() {
+      const { res, body } = await api("/api/public/stats");
+      if (!res.ok) return;
+      publicStats.value = body;
+      await nextTick();
+      drawChart("pub-popular", "bar", {
+        labels: body.popular_treks.map((t) => t.name),
+        datasets: [{ label: "Bookings", data: body.popular_treks.map((t) => t.bookings), backgroundColor: CHART_COLORS[0] }],
+      }, { plugins: { legend: { display: false } }, scales: INT_AXIS });
+      drawChart("pub-monthly", "line", {
+        labels: body.monthly_participation.labels.map(monthLabel),
+        datasets: [{
+          label: "Participants",
+          data: body.monthly_participation.participants.slice(),
+          borderColor: CHART_COLORS[0],
+          backgroundColor: "rgba(27, 94, 75, 0.15)",
+          fill: true,
+          tension: 0.3,
+        }],
+      }, { scales: INT_AXIS });
+      const diff = body.difficulty_breakdown || {};
+      drawChart("pub-difficulty", "doughnut", {
+        labels: Object.keys(diff),
+        datasets: [{ data: Object.values(diff), backgroundColor: CHART_COLORS }],
+      });
+    }
+
+    async function loadAdminAnalytics() {
+      const { res, body } = await api("/api/admin/analytics");
+      if (!res.ok) {
+        adminError.value = (body && body.error) || "Failed to load analytics";
+        return;
+      }
+      analytics.value = body;
+      await nextTick();
+      drawChart("adm-popular", "bar", {
+        labels: body.popular_treks.map((t) => t.name),
+        datasets: [{ label: "Bookings", data: body.popular_treks.map((t) => t.bookings), backgroundColor: CHART_COLORS[0] }],
+      }, { indexAxis: "y", plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true, ticks: { precision: 0 } } } });
+      const part = body.participation_by_trek.slice(0, 10);
+      drawChart("adm-participation", "bar", {
+        labels: part.map((t) => t.name),
+        datasets: ["Booked", "Completed", "Cancelled"].map((status, i) => ({
+          label: status,
+          data: part.map((t) => t[status]),
+          backgroundColor: [CHART_COLORS[0], CHART_COLORS[4], "#adb5bd"][i],
+        })),
+      }, { scales: { x: { stacked: true }, y: { stacked: true, beginAtZero: true, ticks: { precision: 0 } } } });
+      drawChart("adm-trends", "line", {
+        labels: body.booking_trends.labels.map(monthLabel),
+        datasets: [
+          { label: "New bookings", data: body.booking_trends.bookings.slice(), borderColor: CHART_COLORS[0], backgroundColor: CHART_COLORS[0], tension: 0.3 },
+          { label: "Cancelled", data: body.booking_trends.cancellations.slice(), borderColor: CHART_COLORS[2], backgroundColor: CHART_COLORS[2], tension: 0.3 },
+        ],
+      }, { scales: INT_AXIS });
+      drawChart("adm-monthly", "bar", {
+        labels: body.monthly_participation.labels.map(monthLabel),
+        datasets: [{ label: "Participants (Completed)", data: body.monthly_participation.participants.slice(), backgroundColor: CHART_COLORS[1] }],
+      }, { scales: INT_AXIS });
+    }
+
+    function openPay(booking) {
+      payTarget.value = booking;
+    }
+
+    function closePay() {
+      if (!paying.value) payTarget.value = null;
+    }
+
+    async function confirmPay() {
+      if (!payTarget.value) return;
+      paying.value = true;
+      const { res, body } = await api("/api/user/bookings/" + payTarget.value.id + "/pay", {
+        method: "POST",
+      });
+      paying.value = false;
+      payTarget.value = null;
+      if (!res.ok) {
+        showToast((body && body.error) || "Payment failed", "danger");
+        return;
+      }
+      showToast("Payment successful · Ref " + body.transaction_ref, "success");
+      await loadMyBookings();
+    }
+
     function applyHash() {
-      const hash = (window.location.hash || "#login").replace("#", "");
+      const hash = (window.location.hash || "#home").replace("#", "");
       if (hash === "register") {
         if (token.value) {
           go(roleHome(role.value));
@@ -797,12 +915,12 @@ createApp({
         page.value = "register";
         return;
       }
-      if (hash === "login") {
+      if (hash === "login" || hash === "home") {
         if (token.value) {
           go(roleHome(role.value));
           return;
         }
-        page.value = "login";
+        page.value = hash;
         return;
       }
       if (hash === "admin" || hash === "staff" || hash === "user") {
@@ -811,7 +929,7 @@ createApp({
         page.value = hash;
         return;
       }
-      go(token.value ? roleHome(role.value) : "login");
+      go(token.value ? roleHome(role.value) : "home");
     }
 
     onMounted(() => {
@@ -822,12 +940,20 @@ createApp({
       }
     });
 
+    watch(adminTab, (tab) => {
+      if (tab === "analytics") loadAdminAnalytics();
+    });
+
     watch(page, (p) => {
+      if (p === "home") {
+        loadPublicStats();
+      }
       if (p === "admin" || p === "staff" || p === "user") {
         loadMe();
       }
       if (p === "admin") {
         loadAdminData();
+        if (adminTab.value === "analytics") loadAdminAnalytics();
       }
       if (p === "staff") {
         selectedStaffTrek.value = null;
@@ -840,6 +966,15 @@ createApp({
 
     return {
       page,
+      publicStats,
+      analytics,
+      payTarget,
+      paying,
+      formatInr,
+      loadAdminAnalytics,
+      openPay,
+      closePay,
+      confirmPay,
       error,
       info,
       loading,
@@ -922,7 +1057,11 @@ createApp({
   template: `
     <nav class="navbar navbar-expand-md navbar-dark bg-success">
       <div class="container">
-        <span class="navbar-brand mb-0 h1">TMA</span>
+        <a class="navbar-brand mb-0 h1" href="#home">TMA</a>
+        <div v-if="!isLoggedIn" class="ms-auto d-flex gap-2">
+          <button class="btn btn-sm btn-outline-light" @click="go('login')">Login</button>
+          <button class="btn btn-sm btn-light text-success" @click="go('register')">Register</button>
+        </div>
         <button
           v-if="isLoggedIn"
           class="navbar-toggler"
@@ -935,7 +1074,7 @@ createApp({
         >
           <span class="navbar-toggler-icon"></span>
         </button>
-        <div class="collapse navbar-collapse" id="tmaNav">
+        <div v-if="isLoggedIn" class="collapse navbar-collapse" id="tmaNav">
           <div v-if="isLoggedIn" class="ms-auto d-flex flex-column flex-md-row align-items-md-center gap-2 py-2 py-md-0 text-white">
             <span class="small">{{ name }} ({{ role }})</span>
             <button class="btn btn-sm btn-outline-light" @click="logout">Logout</button>
@@ -946,7 +1085,82 @@ createApp({
 
     <div id="tma-toast-wrap" class="toast-container position-fixed top-0 end-0 p-3 tma-toast-wrap"></div>
 
-    <div v-if="page === 'login'" class="container py-5">
+    <div v-if="page === 'home'">
+      <section class="tma-hero text-white py-5">
+        <div class="container">
+          <h1 class="display-6 fw-semibold">Find your next trail</h1>
+          <p class="lead mb-4">Guided treks across the Himalayas — browse what's coming up and book a seat in minutes.</p>
+          <button class="btn btn-light text-success me-2" @click="go('register')">Join as trekker</button>
+          <button class="btn btn-outline-light" @click="go('login')">Login</button>
+        </div>
+      </section>
+
+      <div class="container py-4">
+        <p v-if="!publicStats" class="text-muted">Loading trekking statistics...</p>
+        <template v-else>
+          <div class="row g-3 mb-4">
+            <div class="col-6 col-md-3">
+              <div class="card text-center h-100"><div class="card-body"><div class="display-6">{{ publicStats.total_treks }}</div><div class="text-muted">Treks</div></div></div>
+            </div>
+            <div class="col-6 col-md-3">
+              <div class="card text-center h-100"><div class="card-body"><div class="display-6">{{ publicStats.open_treks }}</div><div class="text-muted">Open for booking</div></div></div>
+            </div>
+            <div class="col-6 col-md-3">
+              <div class="card text-center h-100"><div class="card-body"><div class="display-6">{{ publicStats.total_trekkers }}</div><div class="text-muted">Trekkers</div></div></div>
+            </div>
+            <div class="col-6 col-md-3">
+              <div class="card text-center h-100"><div class="card-body"><div class="display-6">{{ publicStats.completed_participations }}</div><div class="text-muted">Summits completed</div></div></div>
+            </div>
+          </div>
+
+          <div class="row g-3 mb-4">
+            <div class="col-lg-6">
+              <div class="card h-100"><div class="card-body">
+                <h2 class="h6">Most popular treks</h2>
+                <div class="tma-chart"><canvas id="pub-popular"></canvas></div>
+                <p v-if="!publicStats.popular_treks.length" class="small text-muted mb-0">No bookings yet.</p>
+              </div></div>
+            </div>
+            <div class="col-lg-6">
+              <div class="card h-100"><div class="card-body">
+                <h2 class="h6">Monthly participation</h2>
+                <div class="tma-chart"><canvas id="pub-monthly"></canvas></div>
+              </div></div>
+            </div>
+          </div>
+
+          <div class="row g-3">
+            <div class="col-lg-4">
+              <div class="card h-100"><div class="card-body">
+                <h2 class="h6">Treks by difficulty</h2>
+                <div class="tma-chart"><canvas id="pub-difficulty"></canvas></div>
+              </div></div>
+            </div>
+            <div class="col-lg-8">
+              <h2 class="h6">Upcoming treks</h2>
+              <div class="row g-3">
+                <div class="col-md-6" v-for="t in publicStats.upcoming_treks" :key="t.id">
+                  <div class="card h-100"><div class="card-body">
+                    <div class="d-flex justify-content-between">
+                      <h3 class="h6 mb-1">{{ t.name }}</h3>
+                      <span class="badge badge-soft">{{ t.difficulty }}</span>
+                    </div>
+                    <div class="small text-muted mb-2">{{ t.location }} · {{ t.duration_days }} days · starts {{ t.start_date }}</div>
+                    <div class="d-flex justify-content-between align-items-center">
+                      <span class="small">{{ t.available_slots }} slots · {{ formatInr(t.fee) }}</span>
+                      <button class="btn btn-sm btn-success" @click="go('login')">Login to book</button>
+                    </div>
+                  </div></div>
+                </div>
+                <p v-if="!publicStats.upcoming_treks.length" class="text-muted">No upcoming open treks right now.</p>
+              </div>
+            </div>
+          </div>
+        </template>
+      </div>
+    </div>
+
+    <div v-else-if="page === 'login'" class="container py-5">
       <div class="row justify-content-center">
         <div class="col-md-6 col-lg-5">
           <div class="card shadow-sm">
@@ -972,6 +1186,7 @@ createApp({
                 New trekker?
                 <a href="#register" @click.prevent="go('register')">Register</a>
               </p>
+              <p class="mt-2 mb-0 small"><a href="#home" @click.prevent="go('home')">&larr; Back to home</a></p>
             </div>
           </div>
         </div>
@@ -1008,6 +1223,7 @@ createApp({
                 Already have an account?
                 <a href="#login" @click.prevent="go('login')">Login</a>
               </p>
+              <p class="mt-2 mb-0 small"><a href="#home" @click.prevent="go('home')">&larr; Back to home</a></p>
             </div>
           </div>
         </div>
@@ -1024,6 +1240,9 @@ createApp({
       <ul class="nav nav-tabs nav-tabs-scroll mb-3">
         <li class="nav-item">
           <button class="nav-link" :class="{ active: adminTab === 'overview' }" @click="adminTab = 'overview'">Overview</button>
+        </li>
+        <li class="nav-item">
+          <button class="nav-link" :class="{ active: adminTab === 'analytics' }" @click="adminTab = 'analytics'">Analytics</button>
         </li>
         <li class="nav-item">
           <button class="nav-link" :class="{ active: adminTab === 'treks' }" @click="adminTab = 'treks'">Treks</button>
@@ -1084,6 +1303,53 @@ createApp({
           </div>
         </div>
         <button class="btn btn-outline-success btn-sm mt-3" @click="loadAdminData">Refresh</button>
+      </div>
+
+      <div v-else-if="adminTab === 'analytics'">
+        <p v-if="!analytics" class="text-muted">Loading analytics...</p>
+        <template v-else>
+          <div class="row g-3 mb-3">
+            <div class="col-6 col-md-3">
+              <div class="card text-center h-100"><div class="card-body"><div class="h3 mb-0">{{ formatInr(analytics.payment_summary.revenue) }}</div><div class="small text-muted">Simulated revenue</div></div></div>
+            </div>
+            <div class="col-6 col-md-3">
+              <div class="card text-center h-100"><div class="card-body"><div class="h3 mb-0">{{ analytics.payment_summary.paid }}</div><div class="small text-muted">Paid bookings</div></div></div>
+            </div>
+            <div class="col-6 col-md-3">
+              <div class="card text-center h-100"><div class="card-body"><div class="h3 mb-0">{{ analytics.payment_summary.pending }}</div><div class="small text-muted">Payment pending</div></div></div>
+            </div>
+            <div class="col-6 col-md-3">
+              <div class="card text-center h-100"><div class="card-body"><div class="h3 mb-0">{{ analytics.payment_summary.refunded }}</div><div class="small text-muted">Refunded</div></div></div>
+            </div>
+          </div>
+          <div class="row g-3">
+            <div class="col-lg-6">
+              <div class="card h-100"><div class="card-body">
+                <h2 class="h6">Most popular treks</h2>
+                <div class="tma-chart"><canvas id="adm-popular"></canvas></div>
+              </div></div>
+            </div>
+            <div class="col-lg-6">
+              <div class="card h-100"><div class="card-body">
+                <h2 class="h6">Participation by trek</h2>
+                <div class="tma-chart"><canvas id="adm-participation"></canvas></div>
+              </div></div>
+            </div>
+            <div class="col-lg-6">
+              <div class="card h-100"><div class="card-body">
+                <h2 class="h6">Booking trends (12 months)</h2>
+                <div class="tma-chart"><canvas id="adm-trends"></canvas></div>
+              </div></div>
+            </div>
+            <div class="col-lg-6">
+              <div class="card h-100"><div class="card-body">
+                <h2 class="h6">Monthly participation</h2>
+                <div class="tma-chart"><canvas id="adm-monthly"></canvas></div>
+              </div></div>
+            </div>
+          </div>
+        </template>
+        <button class="btn btn-outline-success btn-sm mt-3" @click="loadAdminAnalytics">Refresh</button>
       </div>
 
       <div v-else-if="adminTab === 'treks'">
@@ -1516,7 +1782,7 @@ createApp({
           <table class="table table-sm table-striped align-middle">
             <thead>
               <tr>
-                <th>Trek</th><th>Trek status</th><th>Booking</th><th>Date</th><th></th>
+                <th>Trek</th><th>Trek status</th><th>Booking</th><th>Payment</th><th>Date</th><th></th>
               </tr>
             </thead>
             <tbody>
@@ -1524,8 +1790,17 @@ createApp({
                 <td>{{ b.trek_name }}<div class="small text-muted">{{ b.trek_location }} · {{ b.difficulty }}</div></td>
                 <td><span class="badge" :class="statusBadgeClass(b.trek_status)">{{ b.trek_status }}</span></td>
                 <td><span class="badge text-bg-success">Booked</span></td>
-                <td>{{ b.booking_date }}</td>
                 <td>
+                  <span class="badge" :class="statusBadgeClass(b.payment_status)">{{ b.payment_status }}</span>
+                  <div class="small text-muted">{{ formatInr(b.fee) }}</div>
+                </td>
+                <td>{{ b.booking_date }}</td>
+                <td class="text-nowrap">
+                  <button
+                    v-if="b.payment_status !== 'Paid'"
+                    class="btn btn-sm btn-success me-1"
+                    @click="openPay(b)"
+                  >Pay now</button>
                   <button
                     class="btn btn-sm btn-outline-danger"
                     :disabled="busyCancelId === b.id"
@@ -1534,7 +1809,7 @@ createApp({
                 </td>
               </tr>
               <tr v-if="!activeBookings.length">
-                <td colspan="5" class="text-muted">No active bookings.</td>
+                <td colspan="6" class="text-muted">No active bookings.</td>
               </tr>
             </tbody>
           </table>
@@ -1573,6 +1848,7 @@ createApp({
                 <td><span class="badge" :class="statusBadgeClass(b.trek_status)">{{ b.trek_status }}</span></td>
                 <td>
                   <span class="badge" :class="statusBadgeClass(b.status)">{{ b.status }}</span>
+                  <span class="badge ms-1" :class="statusBadgeClass(b.payment_status)">{{ b.payment_status }}</span>
                 </td>
               </tr>
               <tr v-if="!historyBookings.length">
@@ -1607,6 +1883,45 @@ createApp({
           </div>
         </div>
       </div>
+
+      <template v-if="payTarget">
+        <div class="modal d-block" tabindex="-1" @click.self="closePay">
+          <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+              <div class="modal-header">
+                <h2 class="modal-title h5">Pay for {{ payTarget.trek_name }}</h2>
+                <button type="button" class="btn-close" @click="closePay"></button>
+              </div>
+              <div class="modal-body">
+                <div class="alert alert-warning py-2 small">Payment simulation — no real money is charged.</div>
+                <p class="mb-3">Amount: <strong>{{ formatInr(payTarget.fee) }}</strong>
+                  <span class="text-muted small">({{ payTarget.duration_days }} days)</span></p>
+                <div class="mb-2">
+                  <label class="form-label">Card number</label>
+                  <input class="form-control" value="4111 1111 1111 1111" readonly>
+                </div>
+                <div class="row g-2">
+                  <div class="col-6">
+                    <label class="form-label">Expiry</label>
+                    <input class="form-control" value="12/30" readonly>
+                  </div>
+                  <div class="col-6">
+                    <label class="form-label">CVV</label>
+                    <input class="form-control" value="123" readonly>
+                  </div>
+                </div>
+              </div>
+              <div class="modal-footer">
+                <button class="btn btn-outline-secondary" @click="closePay" :disabled="paying">Cancel</button>
+                <button class="btn btn-success" @click="confirmPay" :disabled="paying">
+                  {{ paying ? 'Processing...' : 'Pay ' + formatInr(payTarget.fee) }}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-backdrop fade show"></div>
+      </template>
     </div>
   `,
 }).mount("#app");
