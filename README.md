@@ -10,7 +10,6 @@ The backend is Flask + SQLite with JWT auth. The frontend is a single-page Vue 3
 - **Frontend:** Vue 3 (CDN), Bootstrap 5 CSS + JS, Chart.js 4 (CDN), light `theme.css`
 - **Database:** SQLite (`instance/tma.db`)
 - **Jobs & cache:** Celery + Redis (background reminders/reports/exports, and API response caching)
-- **Tests:** pytest (`.\scripts\check.ps1` or `python -m pytest`)
 
 ## Requirements
 
@@ -69,14 +68,6 @@ python run.py
 Open [http://127.0.0.1:5000/](http://127.0.0.1:5000/).
 
 On first start the app creates `instance/tma.db` and seeds the demo accounts below.
-
-### 5. Run checks (optional)
-
-```powershell
-.\scripts\check.ps1
-```
-
-This runs pytest (auth, booking, export identity, role checks).
 
 ## Demo accounts
 
@@ -178,8 +169,6 @@ run.py                 App entry point
 config.py              Settings and env defaults
 app/                   Flask blueprints, models, Celery tasks, cache helper
 frontend/              Vue SPA (templates + static css/js/icons/PWA)
-tests/                 pytest suite
-scripts/check.ps1      Run pytest
 instance/              SQLite DB, reports, exports, notification log
 requirements.txt       Python dependencies
 ```
